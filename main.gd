@@ -12,6 +12,12 @@ var board={}
 var history=[]
 var selected=0
 var drag=-1
+var active=-1
+var serial=0
+var before={}
+var offset=Vector2.ZERO
+var turning=false
+var turn_start=0.0
 var pointer=Vector2.ZERO
 var result={}
 var time=0.0
@@ -33,6 +39,8 @@ func start(n):
  history=[]
  won=false
  moves=0
+ active=-1
+ turning=false
  drag=-1
  hint=-1
  selected=0
@@ -42,7 +50,7 @@ func start(n):
 func count_left(i):
  var total=0
  for v in level[4].values(): total+=int(v>>1==i)
- for v in board.values(): total-=int(v>>1==i)
+ for v in board.values(): total-=int(v.type==i)
  return total
 
 func choose():
@@ -61,27 +69,47 @@ func update_light():
   config.save(save_path)
 
 func pos(k):
- return START+Vector2(O.cell(k))*92
+ return O.pos(k)
 
-func slot(p):
- var v=Vector2i(((p-START)/92).round())
- return v.x*10+v.y if Rect2i(0,0,7,9).has_point(v) else -1
+func near_item(p,r=35.0):
+ var found=-1
+ for id in board:
+  var dist=p.distance_to(board[id].p)
+  if dist<r:
+   r=dist
+   found=id
+ return found
 
-func valid(k):
- return k>=0 and k!=level[1] and k not in level[2] and k not in level[3] and k not in O.portals(level)
-
-func record():
- history.append(board.duplicate())
- moves+=1
- hint=-1
+func valid(p):
+ if not O.AREA.grow(-34).has_point(p): return false
+ for k in level[2]+O.portals(level)+[level[1]]:
+  if p.distance_to(pos(k))<62: return false
+ for k in level[3]:
+  var delta=(p-pos(k)).abs()-Vector2(39,39)
+  if Vector2(maxf(0,delta.x),maxf(0,delta.y)).length()<34: return false
+ for id in board:
+  if id!=drag and p.distance_to(board[id].p)<67: return false
+ return true
 
 func hint_text():
  var t=level[4][hint]
- if hint in board:
-  if board[hint]>>1==t>>1: return "Toque na peça marcada para girar"
-  return "Devolva a peça marcada à bandeja"
+ var id=near_item(pos(hint),66)
+ if id!=-1:
+  if board[id].type!=t>>1: return "Afaste a peça do círculo dourado"
+  if pos(hint).distance_to(board[id].p)>3: return "Centralize a peça no círculo dourado"
+  return "Use o anel para girar até a linha dourada"
  if not count_left(t>>1): return "Mova um "+NAMES[t>>1].to_lower()+" para o círculo"
- return "Coloque um "+NAMES[t>>1].to_lower()+" no círculo dourado"
+ return "Coloque um "+NAMES[t>>1].to_lower()+" no círculo"
+
+func show_hint():
+ hint=-1
+ for k in level[4]:
+  var m=O.model(k,level[4][k])
+  var id=near_item(m.p,2)
+  if id<0 or board[id].type!=m.type or (m.type!=2 and absf(sin(board[id].angle-m.angle))>0.002):
+   hint=k
+   selected=m.type
+   return
 
 func press(p):
  pointer=p
@@ -98,62 +126,87 @@ func press(p):
     board=history.pop_back()
     moves-=1
     hint=-1
+    active=-1
     choose()
     update_light()
   elif p.x<476: start(num)
-  else:
-   hint=-1
-   for k in level[4]:
-    if board.get(k,-1)!=level[4][k]:
-     hint=k
-     selected=level[4][k]>>1
-     break
- elif p.y>=1020:
+  else: show_hint()
+  return
+ before=board.duplicate(true)
+ turning=false
+ offset=Vector2.ZERO
+ if p.y>=1024:
   var i=clampi(int((p.x-12)/232),0,2)
+  active=-1
   if count_left(i):
    selected=i
    drag=-2
- else:
-  var k=slot(p)
-  if valid(k): drag=k
+  return
+ var id=near_item(p)
+ if id!=-1:
+  active=id
+  drag=id
+  offset=board[id].p-p
+ elif active in board and board[active].type!=2 and p.distance_to(board[active].p)<=78:
+  drag=active
+  turning=true
+  turn_start=(p-board[drag].p).angle()
+ elif valid(p) and count_left(selected)>0:
+  drag=-2
+  motion(p)
+ else: active=-1
+
+func motion(p):
+ pointer=p
+ if drag==-1: return
+ if drag==-2:
+  if not valid(p): return
+  serial+=1
+  drag=serial
+  active=drag
+  board[drag]={"p":p,"angle":-PI/4,"type":selected}
+ if turning:
+  var v=p-board[drag].p
+  if v.length()<12: return
+  board[drag].angle=before[drag].angle+v.angle()-turn_start
+ elif valid(p+offset):
+  board[drag].p=p+offset
+ result=O.trace(level,board)
+
+func cancel_drag():
+ if drag!=-1:
+  board=before
+  active=drag if drag in board else -1
+  drag=-1
+  turning=false
+  update_light()
 
 func release(p):
- var src=drag
+ if drag==-1: return
+ motion(p)
+ if drag in board and not turning:
+  if p.y>=1024: board.erase(drag)
+  elif not valid(p+offset):
+   cancel_drag()
+   return
+ if before!=board:
+  history.append(before)
+  moves+=1
+  hint=-1
  drag=-1
- if src==-1: return
- var dest=slot(p)
- if src in board and p.y>=1020:
-  record()
-  board.erase(src)
- elif valid(dest):
-  if src==dest and src in board:
-   if board[src]==4: return
-   record()
-   board[src]=board[src]^1
-  elif dest not in board:
-   if src in board:
-    record()
-    board[dest]=board[src]
-    board.erase(src)
-   elif count_left(selected)>0:
-    record()
-    board[dest]=selected*2+int(selected<2)
-   else: return
-  else: return
- else: return
+ turning=false
  choose()
  update_light()
 
 func _notification(what):
- if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
-  drag=-1
+ if what==NOTIFICATION_APPLICATION_FOCUS_OUT: cancel_drag()
 
 func _input(e):
  if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
-  if e.canceled: drag=-1
+  if e.canceled: cancel_drag()
   elif e.pressed: press(e.position)
   else: release(e.position)
- elif e is InputEventMouseMotion: pointer=e.position
+ elif e is InputEventMouseMotion: motion(e.position)
 
 func _process(dt):
  time+=dt
@@ -179,7 +232,30 @@ func glow(p,r,c):
 func line(a,b,c,width):
  draw_line(a,b,c,width,true)
 
-func piece(p,t):
+const SPECTRUM=[Color("ff323b"),Color("ff912d"),Color("ffec62"),Color("53f798"),Color("45ceff"),Color("4455ff"),Color("b254ff")]
+const BANDS=[-1.45,-1.0,-0.77,-0.51,-0.25,0.0,0.25,0.51,0.77,1.0,1.45]
+func beam(seg):
+ var a=seg[0]
+ var b=seg[1]
+ if a.distance_squared_to(b)<0.01: return
+ var normal=(b-a).normalized().rotated(PI/2)*seg[2]
+ var u=normal*(14 if seg[3]==0 else 7+seg[3]*15)
+ var v=normal*(14 if seg[4]==0 else 7+seg[4]*15)
+ var shades=[Color(SPECTRUM[0],0),Color(SPECTRUM[0],0.21)]
+ for c in SPECTRUM: shades.append(Color(c,0.87))
+ shades.append(Color(SPECTRUM[6],0.21))
+ shades.append(Color(SPECTRUM[6],0))
+ for i in range(BANDS.size()-1):
+  var x=BANDS[i]
+  var y=BANDS[i+1]
+  draw_polygon(PackedVector2Array([a+x*u,b+x*v,b+y*v,a+y*u]),PackedColorArray([shades[i],shades[i],shades[i+1],shades[i+1]]))
+ var core=0.79 if seg[3]==0 else 0.33
+ line(a,b,Color(1,1,1,core),17 if seg[3]==0 else 8)
+ line(a,b,Color(1,1,1,0.94),8 if seg[3]==0 else 3)
+ var spark=a.lerp(b,fmod(time*145.0/a.distance_to(b),1.0))
+ draw_circle(spark,3.5,Color.WHITE)
+
+func piece(p,t,angle=PI/4):
  var c=[ICE,Color("c99aff"),Color("ff94bd")][t>>1]
  glow(p,44,c)
  draw_arc(p,33,0,TAU,48,Color(c,0.55),2,true)
@@ -190,7 +266,7 @@ func piece(p,t):
    line(tri[i],tri[(i+1)%3],c,4)
    line(p,tri[i],Color.WHITE,2)
  else:
-  var d=Vector2(21,21 if t%2==0 else -21)
+  var d=Vector2.from_angle(angle)*33
   line(p-d,p+d,c,11)
   line(p-d,p+d,Color.WHITE,4)
   if t>=2:
@@ -205,21 +281,12 @@ func _draw():
  if num<mini(unlocked,O.MAPS.size()-1): label("›",648,105,67,ICE)
  label("%d de %d cristais     •     %d movimentos"%[result.lit.size(),level[2].size(),moves],360,162,24,ICE)
  panel(Vector2(360,604),650,840,Color("091329"),Color("304564"))
- for x in 7:
-  for y in 9:
-   var p=pos(x*10+y)
-   draw_circle(p,3,Color("395170"))
  for k in level[3]:
   var p=pos(k)
   panel(p,78,78,Color("202e49"),Color("405272"))
   for j in [-1,0,1]:
    line(p+Vector2(-18,j*12+6),p+Vector2(18,j*12-6),Color("526581"),3)
- for seg in result.lines:
-  var a=START+seg[0]*92
-  var b=START+seg[1]*92
-  for w in [32,21,12,6,3]:
-   line(a,b,Color(ICE,0.95 if w<=6 else 0.09) if w>3 else Color.WHITE,w)
-  draw_circle(a.lerp(b,fmod(time*1.7,1.0)),4,Color.WHITE)
+ for seg in result.lines: beam(seg)
  var sun=pos(level[1])
  glow(sun,53,GOLD)
  for j in 12:
@@ -251,10 +318,21 @@ func _draw():
    draw_arc(center,31,angle,angle+1.5,24,violet,4,true)
    draw_circle(center+Vector2.from_angle(angle)*31,4,Color.WHITE)
  for k in board:
-  piece(pos(k),board[k])
+  var m=board[k]
+  piece(m.p,m.type*2,m.angle)
+ if active in board and board[active].type!=2 and not won:
+  var item=board[active]
+  draw_arc(item.p,54,0,TAU,80,GOLD,2,true)
+  for signum in [-1,1]:
+   var h=item.p+Vector2.from_angle(item.angle)*54*signum
+   draw_circle(h,10,GOLD)
+   draw_circle(h,5,Color("202e49"))
  if hint>=0:
   draw_arc(pos(hint),41,0,TAU,50,GOLD,5,true)
-  if hint not in board: piece(pos(hint),level[4][hint])
+  var model=O.model(hint,level[4][hint])
+  if model.type!=2:
+   var vec=Vector2.from_angle(model.angle)*39
+   line(model.p-vec,model.p+vec,GOLD,3)
  if won:
   panel(Vector2(360,1138),650,177,Color("143442"),ICE)
   label("Fase concluída!" if num<O.MAPS.size()-1 else "Constelação completa!",360,1129,38,GOLD)
@@ -266,18 +344,19 @@ func _draw():
   piece(p-Vector2(62,0),i*2)
   label(NAMES[i],p.x+34,1072,23)
   label("× %d"%count_left(i),p.x+34,1101,22,ICE)
- var msg=["Espelho reflete • Toque para girar","Divisor reflete e deixa a luz passar","Prisma abre dois raios a 45°"][selected]
- if num==0: msg="Toque na grade para colocar e na peça para girar"
+ var msg=["Centro para mover • Anel para girar","Divisor reflete e deixa a luz passar","Prisma abre dois raios a 45°"][selected]
+ if num==0: msg="Toque para colocar • Arraste o anel para girar"
  if num==12: msg="Portais violetas mantêm a direção do raio"
  if hint>=0: msg=hint_text()
- if drag in board: msg="Arraste até aqui para devolver a peça"
+ if active in board and board[active].type!=2 and hint<0:
+  msg="Centro para mover • Anel para girar    %.1f°"%fposmod(rad_to_deg(board[active].angle),360)
+ if drag in board and not turning: msg="Arraste até aqui para devolver a peça"
  label(msg,360,1152,22,GOLD)
  for i in 3:
   var p=Vector2(134+i*226,1210)
   panel(p,211,74,Color("101e35"),Color("324767"))
   label(["Desfazer","Reiniciar","Dica"][i],p.x,1219,25)
- if drag!=-1 and (drag<0 or pointer.distance_to(pos(drag))>20):
-  var dest=slot(pointer)
-  if valid(dest) and dest not in board:
-   draw_arc(pos(dest),40,0,TAU,40,ICE,3,true)
-  piece(pointer,board.get(drag,selected*2+int(selected<2)))
+ if drag==-2 and pointer.y<1024:
+  piece(pointer,selected*2,-PI/4)
+ if drag in board and not turning and not valid(pointer+offset):
+  draw_arc(pointer+offset,34,0,TAU,40,Color("ff738e"),3,true)

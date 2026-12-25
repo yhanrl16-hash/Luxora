@@ -2,7 +2,9 @@
 
 Quebra-cabeça vertical para Godot 4. Testado com Godot 4.8 em modo sem janela. Importe project.godot e pressione F5. Não exige plugins.
 
-Acenda todos os cristais ao mesmo tempo. Selecione uma peça e toque numa casa livre ou arraste a peça da bandeja. Toque de novo para girar um espelho ou divisor. Arraste entre casas para mover ou devolva à bandeja para retirar. O toque usa a emulação de mouse do Godot.
+Acenda todos os cristais ao mesmo tempo. Selecione uma peça e toque em um ponto livre ou arraste a peça da bandeja. Para mover, arraste o centro. Para girar um espelho ou divisor, selecione-o e arraste o anel dourado em volta dele. O ângulo acompanha o gesto, sem encaixe. Afaste o dedo do centro durante o giro para aumentar a precisão. Solte sobre a bandeja para retirar a peça. O toque usa a emulação de mouse do Godot.
+
+O feixe tem núcleo branco e gradiente do vermelho ao violeta. A reflexão inverte a ordem das cores e a dispersão aumenta com a distância. O eixo central determina quais cristais acendem. As faixas coloridas são um efeito visual.
 
 * Espelho azul reflete o feixe.
 * Divisor lilás reflete uma cópia enquanto outra segue em frente.
@@ -18,10 +20,10 @@ Execute na pasta do projeto e confira o resultado.
     godot --headless -s test.gd
     godot --headless -s play_test.gd
 
-optics.gd define mapas, estoque e trajetórias. main.gd desenha a interface, gerencia controles e salva o progresso. Cada mapa contém título, origem, cristais, paredes e uma solução possível. As casas usam 10 × coluna + linha, com índices iniciando em zero.
+optics.gd define mapas, estoque e trajetórias. main.gd desenha a interface, gerencia controles e salva o progresso. Cada mapa contém título, origem, cristais, paredes e uma solução possível. Apenas os mapas e as soluções de referência usam a codificação 10 × coluna + linha, com índices iniciando em zero.
 
 ## Portais violetas
 
 As fases 13 a 18 introduzem portais em pares. O feixe entra por qualquer um deles e sai pelo outro na mesma direção, inclusive na diagonal. As duas casas ficam reservadas. Quem terminou as 12 fases originais começa na fase 13 com o mesmo arquivo de progresso.
 
-Durante o arraste, o círculo azul indica uma casa livre. A dica distingue colocar, mover, girar e devolver peças. Para criar uma fase com portais, acrescente ao mapa um sexto campo com as duas casas, por exemplo `[13,55]`.
+O círculo vermelho indica posição inválida. Soltar a peça ali cancela o movimento. A dica distingue colocar, mover, girar e devolver peças. Para criar uma fase com portais, acrescente ao mapa um sexto campo com as duas casas, por exemplo `[13,55]`.
