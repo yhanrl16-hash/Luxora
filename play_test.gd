@@ -22,8 +22,21 @@ func run():
  assert(g.board.has(21))
  tap(g.pos(21),Vector2(200,1090))
  assert(g.board.is_empty())
+ tap(Vector2(580,1200))
+ assert(g.hint==15 and g.hint_text().contains("Coloque"))
+ tap(g.pos(15))
+ tap(Vector2(580,1200))
+ assert(g.hint_text().contains("girar"))
+ tap(Vector2(360,1200))
+ g.press(g.pos(15))
+ g.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+ g.release(g.pos(15))
+ assert(g.board.is_empty())
  for n in Game.O.MAPS.size():
   assert(g.num==n)
+  for gate in Game.O.portals(g.level):
+   tap(g.pos(gate))
+   assert(g.board.is_empty())
   for k in g.level[4]:
    var t=g.level[4][k]
    tap(Vector2(134+226*(t>>1),1074),g.pos(k))
@@ -36,7 +49,7 @@ func run():
  var fresh=Game.new()
  fresh.save_path=g.save_path
  root.add_child(fresh)
- assert(fresh.unlocked==12)
+ assert(fresh.unlocked==Game.O.MAPS.size())
  DirAccess.remove_absolute(ProjectSettings.globalize_path(g.save_path))
  print("PASS")
  quit()
