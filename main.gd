@@ -68,12 +68,20 @@ func slot(p):
  return v.x*10+v.y if Rect2i(0,0,7,9).has_point(v) else -1
 
 func valid(k):
- return k>=0 and k!=level[1] and k not in level[2] and k not in level[3]
+ return k>=0 and k!=level[1] and k not in level[2] and k not in level[3] and k not in O.portals(level)
 
 func record():
  history.append(board.duplicate())
  moves+=1
  hint=-1
+
+func hint_text():
+ var t=level[4][hint]
+ if hint in board:
+  if board[hint]>>1==t>>1: return "Toque na peça marcada para girar"
+  return "Devolva a peça marcada à bandeja"
+ if not count_left(t>>1): return "Mova um "+NAMES[t>>1].to_lower()+" para o círculo"
+ return "Coloque um "+NAMES[t>>1].to_lower()+" no círculo dourado"
 
 func press(p):
  pointer=p
@@ -136,9 +144,14 @@ func release(p):
  choose()
  update_light()
 
+func _notification(what):
+ if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+  drag=-1
+
 func _input(e):
  if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
-  if e.pressed: press(e.position)
+  if e.canceled: drag=-1
+  elif e.pressed: press(e.position)
   else: release(e.position)
  elif e is InputEventMouseMotion: pointer=e.position
 
@@ -227,11 +240,21 @@ func _draw():
    line(gem[j],gem[(j+1)%4],c,3)
    line(gem[j],p,Color.WHITE if on else c,2)
   if on: draw_circle(p,8,Color.WHITE)
+ for k in O.portals(level):
+  var center=pos(k)
+  var violet=Color("bc83ff")
+  glow(center,43,violet)
+  draw_circle(center,23,Color("180b36"))
+  draw_arc(center,22,0,TAU,48,violet,3,true)
+  for j in 3:
+   var angle=time*1.5+j*TAU/3
+   draw_arc(center,31,angle,angle+1.5,24,violet,4,true)
+   draw_circle(center+Vector2.from_angle(angle)*31,4,Color.WHITE)
  for k in board:
-  if k!=hint: piece(pos(k),board[k])
+  piece(pos(k),board[k])
  if hint>=0:
   draw_arc(pos(hint),41,0,TAU,50,GOLD,5,true)
-  piece(pos(hint),level[4][hint])
+  if hint not in board: piece(pos(hint),level[4][hint])
  if won:
   panel(Vector2(360,1138),650,177,Color("143442"),ICE)
   label("Fase concluída!" if num<O.MAPS.size()-1 else "Constelação completa!",360,1129,38,GOLD)
@@ -245,7 +268,8 @@ func _draw():
   label("× %d"%count_left(i),p.x+34,1101,22,ICE)
  var msg=["Espelho reflete • Toque para girar","Divisor reflete e deixa a luz passar","Prisma abre dois raios a 45°"][selected]
  if num==0: msg="Toque na grade para colocar e na peça para girar"
- if hint>=0: msg="Dica • "+NAMES[level[4][hint]>>1]+" no círculo dourado"
+ if num==12: msg="Portais violetas mantêm a direção do raio"
+ if hint>=0: msg=hint_text()
  if drag in board: msg="Arraste até aqui para devolver a peça"
  label(msg,360,1152,22,GOLD)
  for i in 3:
@@ -253,4 +277,7 @@ func _draw():
   panel(p,211,74,Color("101e35"),Color("324767"))
   label(["Desfazer","Reiniciar","Dica"][i],p.x,1219,25)
  if drag!=-1 and (drag<0 or pointer.distance_to(pos(drag))>20):
+  var dest=slot(pointer)
+  if valid(dest) and dest not in board:
+   draw_arc(pos(dest),40,0,TAU,40,ICE,3,true)
   piece(pointer,board.get(drag,selected*2+int(selected<2)))
