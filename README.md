@@ -2,9 +2,9 @@
 
 Quebra-cabeça vertical para Godot 4. Testado com Godot 4.8 em modo sem janela. Importe project.godot e pressione F5. Não exige plugins.
 
-Acenda todos os cristais ao mesmo tempo. Selecione uma peça e toque em um ponto livre ou arraste a peça da bandeja. Para mover, arraste o centro. Para girar um espelho ou divisor, selecione-o e arraste o anel dourado em volta dele. O ângulo acompanha o gesto, sem encaixe. Afaste o dedo do centro durante o giro para aumentar a precisão. Solte sobre a bandeja para retirar a peça. O toque usa a emulação de mouse do Godot.
+Acenda todos os cristais ao mesmo tempo. Selecione uma peça e toque em um ponto livre ou arraste a peça da bandeja. Para mover, arraste o centro. Para girar um espelho ou divisor, selecione-o e arraste a barra Girar acima do tabuleiro ou o anel dourado em volta dele. O ângulo acompanha o gesto, sem encaixe. Afaste o dedo do centro durante o giro para aumentar a precisão. Solte sobre a bandeja para retirar a peça. O jogo responde diretamente ao toque no Android e ao mouse no computador.
 
-O feixe tem núcleo branco e gradiente do vermelho ao violeta. A reflexão inverte a ordem das cores e a dispersão aumenta com a distância. O eixo central determina quais cristais acendem. As faixas coloridas são um efeito visual.
+Na versão 1.3, o sol emite sete raios coloridos com trajetórias independentes. Cada raio pode atingir uma peça, atravessar um portal ou acender um cristal por conta própria. O primeiro espelho faz uma leve separação angular para realçar as cores. O prisma aumenta o desvio e abre duas saídas por raio.
 
 * Espelho azul reflete o feixe.
 * Divisor lilás reflete uma cópia enquanto outra segue em frente.

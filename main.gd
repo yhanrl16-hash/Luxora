@@ -17,6 +17,8 @@ var serial=0
 var before={}
 var offset=Vector2.ZERO
 var turning=false
+var slider=false
+var finger=-1
 var turn_start=0.0
 var pointer=Vector2.ZERO
 var result={}
@@ -113,12 +115,20 @@ func show_hint():
 
 func press(p):
  pointer=p
- if p.y<135:
+ slider=false
+ if active in board and board[active].type!=2 and p.y>=124 and p.y<=184:
+  before=board.duplicate(true)
+  turning=true
+  slider=true
+  drag=active
+  motion(p)
+  return
+ if p.y<124:
   if p.x<122 and num>0: start(num-1)
   elif p.x>598 and num<mini(unlocked,O.MAPS.size()-1): start(num+1)
   return
- if won:
-  if p.y>1030: start((num+1)%O.MAPS.size())
+ if won and p.y>=1024:
+  start((num+1)%O.MAPS.size())
   return
  if p.y>=1162:
   if p.x<244:
@@ -165,7 +175,9 @@ func motion(p):
   drag=serial
   active=drag
   board[drag]={"p":p,"angle":-PI/4,"type":selected}
- if turning:
+ if slider:
+  board[drag].angle=clampf((p.x-138.0)/424.0,0,1)*TAU
+ elif turning:
   var v=p-board[drag].p
   if v.length()<12: return
   board[drag].angle=before[drag].angle+v.angle()-turn_start
@@ -186,9 +198,7 @@ func release(p):
  motion(p)
  if drag in board and not turning:
   if p.y>=1024: board.erase(drag)
-  elif not valid(p+offset):
-   cancel_drag()
-   return
+  # Keep the last legal position when crossing a wall or board edge.
  if before!=board:
   history.append(before)
   moves+=1
@@ -199,9 +209,26 @@ func release(p):
  update_light()
 
 func _notification(what):
- if what==NOTIFICATION_APPLICATION_FOCUS_OUT: cancel_drag()
+ if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+  finger=-1
+  cancel_drag()
 
 func _input(e):
+ if e is InputEventScreenTouch:
+  if e.canceled and e.index==finger:
+   finger=-1
+   cancel_drag()
+  elif e.pressed and finger==-1:
+   finger=e.index
+   press(e.position)
+  elif not e.pressed and e.index==finger:
+   finger=-1
+   release(e.position)
+  return
+ if e is InputEventScreenDrag:
+  if e.index==finger: motion(e.position)
+  return
+ if finger!=-1 or e.device==InputEvent.DEVICE_ID_EMULATION: return
  if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
   if e.canceled: cancel_drag()
   elif e.pressed: press(e.position)
@@ -232,28 +259,22 @@ func glow(p,r,c):
 func line(a,b,c,width):
  draw_line(a,b,c,width,true)
 
-const SPECTRUM=[Color("ff323b"),Color("ff912d"),Color("ffec62"),Color("53f798"),Color("45ceff"),Color("4455ff"),Color("b254ff")]
-const BANDS=[-1.45,-1.0,-0.77,-0.51,-0.25,0.0,0.25,0.51,0.77,1.0,1.45]
-func beam(seg):
- var a=seg[0]
- var b=seg[1]
- if a.distance_squared_to(b)<0.01: return
- var normal=(b-a).normalized().rotated(PI/2)*seg[2]
- var u=normal*(14 if seg[3]==0 else 7+seg[3]*15)
- var v=normal*(14 if seg[4]==0 else 7+seg[4]*15)
- var shades=[Color(SPECTRUM[0],0),Color(SPECTRUM[0],0.21)]
- for c in SPECTRUM: shades.append(Color(c,0.87))
- shades.append(Color(SPECTRUM[6],0.21))
- shades.append(Color(SPECTRUM[6],0))
- for i in range(BANDS.size()-1):
-  var x=BANDS[i]
-  var y=BANDS[i+1]
-  draw_polygon(PackedVector2Array([a+x*u,b+x*v,b+y*v,a+y*u]),PackedColorArray([shades[i],shades[i],shades[i+1],shades[i+1]]))
- var core=0.79 if seg[3]==0 else 0.33
- line(a,b,Color(1,1,1,core),17 if seg[3]==0 else 8)
- line(a,b,Color(1,1,1,0.94),8 if seg[3]==0 else 3)
- var spark=a.lerp(b,fmod(time*145.0/a.distance_to(b),1.0))
- draw_circle(spark,3.5,Color.WHITE)
+const SPECTRUM=[Color("ff304c"),Color("ff8c24"),Color("ffec32"),Color("40ff78"),Color("23dfff"),Color("4667ff"),Color("bc52ff")]
+func draw_spectrum():
+ # Paint all halos first, keeping the seven colored cores visible.
+ for layer in 2:
+  for i in 7:
+   var c=SPECTRUM[i]
+   for segment in result.colors[i]:
+    var a=segment[0]
+    var b=segment[1]
+    var length=a.distance_to(b)
+    if length<0.01: continue
+    if layer==0:
+     line(a,b,Color(c,0.16),14)
+    else:
+     line(a,b,c,4.5)
+     draw_circle(a.lerp(b,fmod(time*155.0/length,1.0)),3,c.lightened(0.35))
 
 func piece(p,t,angle=PI/4):
  var c=[ICE,Color("c99aff"),Color("ff94bd")][t>>1]
@@ -275,18 +296,28 @@ func piece(p,t,angle=PI/4):
 func _draw():
  for j in 115:
   draw_circle(Vector2((j*571)%720,(j*j*37)%1280),1+j%2,Color(ICE,0.16+0.11*sin(time+j)))
- label("L U X O R A",360,56,29,GOLD)
+ label("L U X O R A    1.3",360,56,29,GOLD)
  label("%02d   /   %s"%[num+1,level[0]],360,113,39)
  if num>0: label("‹",72,105,67,ICE)
  if num<mini(unlocked,O.MAPS.size()-1): label("›",648,105,67,ICE)
- label("%d de %d cristais     •     %d movimentos"%[result.lit.size(),level[2].size(),moves],360,162,24,ICE)
+ if active in board and board[active].type!=2:
+  var angle=TAU if board[active].angle==TAU else fposmod(board[active].angle,TAU)
+  label("Girar",78,163,24,GOLD)
+  line(Vector2(138,154),Vector2(562,154),Color("415574"),9)
+  var knob=Vector2(138+424*angle/TAU,154)
+  line(Vector2(138,154),knob,GOLD,8)
+  draw_circle(knob,16,GOLD)
+  draw_circle(knob,7,Color("172840"))
+  label("%.1f°"%rad_to_deg(angle),629,163,24,GOLD)
+ else:
+  label("%d de %d cristais     •     %d movimentos"%[result.lit.size(),level[2].size(),moves],360,162,24,ICE)
  panel(Vector2(360,604),650,840,Color("091329"),Color("304564"))
  for k in level[3]:
   var p=pos(k)
   panel(p,78,78,Color("202e49"),Color("405272"))
   for j in [-1,0,1]:
    line(p+Vector2(-18,j*12+6),p+Vector2(18,j*12-6),Color("526581"),3)
- for seg in result.lines: beam(seg)
+ draw_spectrum()
  var sun=pos(level[1])
  glow(sun,53,GOLD)
  for j in 12:
@@ -320,7 +351,7 @@ func _draw():
  for k in board:
   var m=board[k]
   piece(m.p,m.type*2,m.angle)
- if active in board and board[active].type!=2 and not won:
+ if active in board and board[active].type!=2:
   var item=board[active]
   draw_arc(item.p,54,0,TAU,80,GOLD,2,true)
   for signum in [-1,1]:
@@ -349,7 +380,7 @@ func _draw():
  if num==12: msg="Portais violetas mantêm a direção do raio"
  if hint>=0: msg=hint_text()
  if active in board and board[active].type!=2 and hint<0:
-  msg="Centro para mover • Anel para girar    %.1f°"%fposmod(rad_to_deg(board[active].angle),360)
+  msg="Arraste o centro ou use a barra Girar"
  if drag in board and not turning: msg="Arraste até aqui para devolver a peça"
  label(msg,360,1152,22,GOLD)
  for i in 3:

@@ -57,7 +57,19 @@ static func trace(level,items):
  var gates=portals(level)
  var walls=edges(AREA)
  for k in level[3]: walls.append_array(edges(Rect2(pos(k)-Vector2(39,39),Vector2(78,78))))
- var queue=[[pos(level[1]),Vector2.DOWN,1,0.0]]
+ var lit={}
+ var lines=[]
+ var colors=[]
+ for band in range(-3,4):
+  var path=trace_band(level,items,gates,walls,band)
+  colors.append(path.lines)
+  lit.merge(path.lit)
+  if band==0: lines=path.lines
+ return {"lines":lines,"lit":lit,"colors":colors}
+
+static func trace_band(level,items,gates,walls,band):
+ # Seven parallel rays hit different points on the actual optical surface.
+ var queue=[[pos(level[1])+Vector2(band*6,0),Vector2.DOWN,1,false,-1]]
  var seen={}
  var lit={}
  var lines=[]
@@ -67,7 +79,7 @@ static func trace(level,items):
   var p=ray[0]
   var d=ray[1]
   var side=ray[2]
-  var spread=ray[3]
+  var dispersed=ray[3]
   var state=Vector4i(roundi(p.x*20),roundi(p.y*20),roundi(d.x*10000),roundi(d.y*10000))
   if seen.has(state): continue
   seen[state]=true
@@ -85,6 +97,7 @@ static func trace(level,items):
     kind="fixed"
     hit=k
   for id in items:
+   if id==ray[4]: continue
    var m=items[id]
    var t=INF
    if m.type==2:
@@ -100,19 +113,22 @@ static func trace(level,items):
     kind="piece"
     hit=id
   var q=p+d*dist
-  var wide=minf(1.0,spread+dist/310.0) if spread>0 else 0.0
-  lines.append([p,q,side,spread,wide])
+  lines.append([p,q,side])
   if kind=="fixed":
    if hit in gates:
     var exit_point=pos(gates[1-gates.find(hit)])+(q-pos(hit))
-    queue.append([exit_point,d,side,wide])
+    queue.append([exit_point,d,side,dispersed,-1])
    elif hit in level[2]: lit[hit]=true
   elif kind=="piece":
    var m=items[hit]
    if m.type==2:
-    for s in [-1,1]: queue.append([q,d.rotated(s*PI/4).normalized(),-s,0.01])
+    for s in [-1,1]:
+     var angle=s*PI/4-side*band*0.043
+     queue.append([q,d.rotated(angle).normalized(),side,true,hit])
    else:
-    if m.type==1: queue.append([q,d,side,maxf(0.01,wide)])
+    if m.type==1: queue.append([q,d,side,dispersed,hit])
     var reflected=d.bounce(Vector2.from_angle(m.angle).orthogonal()).normalized()
-    queue.append([q,reflected,-side,maxf(0.01,wide)])
+    # Mild separation on the first mirror, stronger dispersion in prisms.
+    if not dispersed: reflected=reflected.rotated(side*band*0.012)
+    queue.append([q,reflected,-side,true,hit])
  return {"lines":lines,"lit":lit}
