@@ -3,7 +3,6 @@ const O=preload("res://optics.gd")
 const START=Vector2(84,236)
 const GOLD=Color("ffce79")
 const ICE=Color("77edff")
-const PALETTE=[Color("44ffbb"),Color("ff668c"),Color("8399ff"),GOLD]
 const NAMES=["Espelho","Divisor","Prisma"]
 var num=0
 var unlocked=0
@@ -85,7 +84,7 @@ func near_item(p,r=35.0):
 func valid(p):
  if not O.AREA.grow(-34).has_point(p): return false
  for k in level[2]+O.portals(level)+[level[1]]:
-  if p.distance_to(pos(k))<62: return false
+  if p.distance_to(O.target(level,k) if k in level[2] else pos(k))<62: return false
  for k in level[3]:
   var delta=(p-pos(k)).abs()-Vector2(39,39)
   if Vector2(maxf(0,delta.x),maxf(0,delta.y)).length()<34: return false
@@ -261,7 +260,13 @@ func line(a,b,c,width):
 
 const SPECTRUM=[Color("ff304c"),Color("ff8c24"),Color("ffec32"),Color("40ff78"),Color("23dfff"),Color("4667ff"),Color("bc52ff")]
 func draw_spectrum():
- # Paint all halos first, keeping the seven colored cores visible.
+ for segment in result.white:
+  var a=segment[0]
+  var b=segment[1]
+  line(a,b,Color(0.75,0.89,1.0,0.09),30)
+  line(a,b,Color(0.85,0.94,1.0,0.28),18)
+  line(a,b,Color.WHITE,11)
+ # Paint the compact colored fan over the white incident beam.
  for layer in 2:
   for i in 7:
    var c=SPECTRUM[i]
@@ -271,10 +276,10 @@ func draw_spectrum():
     var length=a.distance_to(b)
     if length<0.01: continue
     if layer==0:
-     line(a,b,Color(c,0.16),14)
+     line(a,b,Color(c,0.16),9)
     else:
-     line(a,b,c,4.5)
-     draw_circle(a.lerp(b,fmod(time*155.0/length,1.0)),3,c.lightened(0.35))
+     line(a,b,c,2.8)
+     draw_circle(a.lerp(b,fmod(time*155.0/length,1.0)),1.6,c.lightened(0.35))
 
 func piece(p,t,angle=PI/4):
  var c=[ICE,Color("c99aff"),Color("ff94bd")][t>>1]
@@ -296,7 +301,7 @@ func piece(p,t,angle=PI/4):
 func _draw():
  for j in 115:
   draw_circle(Vector2((j*571)%720,(j*j*37)%1280),1+j%2,Color(ICE,0.16+0.11*sin(time+j)))
- label("L U X O R A    1.3",360,56,29,GOLD)
+ label("L U X O R A    1.4",360,56,29,GOLD)
  label("%02d   /   %s"%[num+1,level[0]],360,113,39)
  if num>0: label("‹",72,105,67,ICE)
  if num<mini(unlocked,O.MAPS.size()-1): label("›",648,105,67,ICE)
@@ -327,8 +332,8 @@ func _draw():
  draw_circle(sun,11,Color.WHITE)
  for i in level[2].size():
   var k=level[2][i]
-  var p=pos(k)
-  var c=PALETTE[i]
+  var p=O.target(level,k)
+  var c=SPECTRUM[level[6][i]]
   var on=k in result.lit
   glow(p,66 if on else 37,c)
   draw_arc(p,33+2*sin(time*3),0,TAU,48,c,4 if on else 2,true)
@@ -337,7 +342,10 @@ func _draw():
   for j in 4:
    line(gem[j],gem[(j+1)%4],c,3)
    line(gem[j],p,Color.WHITE if on else c,2)
-  if on: draw_circle(p,8,Color.WHITE)
+  draw_circle(p,O.CORE,Color.WHITE if on else Color("091329"))
+  draw_arc(p,O.CORE,0,TAU,32,c,2,true)
+  if not on and result.contacts.has(k):
+   draw_arc(p,37,0,TAU,48,Color(c,0.45),1.5,true)
  for k in O.portals(level):
   var center=pos(k)
   var violet=Color("bc83ff")
@@ -375,9 +383,13 @@ func _draw():
   piece(p-Vector2(62,0),i*2)
   label(NAMES[i],p.x+34,1072,23)
   label("× %d"%count_left(i),p.x+34,1101,22,ICE)
- var msg=["Centro para mover • Anel para girar","Divisor reflete e deixa a luz passar","Prisma abre dois raios a 45°"][selected]
- if num==0: msg="Toque para colocar • Arraste o anel para girar"
+ var msg=["Centro para mover • Anel para girar","Divisor reflete e deixa a luz passar","Prisma separa a luz branca em cores"][selected]
+ if num==0: msg="Use o prisma para levar amarelo ao centro"
  if num==12: msg="Portais violetas mantêm a direção do raio"
+ for k in result.contacts:
+  if k not in result.lit:
+   msg="A luz branca precisa de um prisma" if result.contacts[k].has(O.WHITE) else "Alinhe a cor do cristal com o centro"
+   break
  if hint>=0: msg=hint_text()
  if active in board and board[active].type!=2 and hint<0:
   msg="Arraste o centro ou use a barra Girar"

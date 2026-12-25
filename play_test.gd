@@ -39,7 +39,7 @@ func run():
  assert(g.board[g.active].p==point+Vector2(0,31.25))
  touch(Vector2(300,155),Vector2(211,155))
  assert(absf(g.board[g.active].angle-73.0/424*TAU)<0.0001)
- assert(g.result.colors.size()==7)
+ assert(g.result.white.size()>0 and g.result.white.size()==g.result.lines.size())
  print("Native touch: placement, drag and angle OK")
  touch(Vector2(360,1200),Vector2(360,1200))
  tap(g.pos(21))
@@ -49,6 +49,7 @@ func run():
  assert(g.near_item(g.pos(21))!=-1)
  tap(g.pos(21),Vector2(200,1090))
  assert(g.board.is_empty())
+ tap(Vector2(134,1074))
  var free=Vector2(180.25,458.75)
  tap(free)
  var id=g.active
@@ -76,6 +77,15 @@ func run():
  g.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
  g.release(g.pos(15))
  assert(g.board.is_empty())
+ # A single matched crystal cannot advance the campaign.
+ g.level=Game.O.MAPS[6].duplicate(true)
+ g.level[6]=[6,6]
+ g.board=Game.O.solution(g.level)
+ g.update_light()
+ assert(g.result.lit.size()==1 and not g.won and g.unlocked==0)
+ tap(Vector2(650,85))
+ assert(g.num==0)
+ g.start(0)
  for n in Game.O.MAPS.size():
   assert(g.num==n)
   for gate in Game.O.portals(g.level):
