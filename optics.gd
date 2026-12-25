@@ -27,41 +27,92 @@ static func cell(k:int)->Vector2i:
 static func portals(level:Array)->Array:
  return level[5] if level.size()>5 else []
 
-static func trace(level:Array,pieces:Dictionary)->Dictionary:
- var source=cell(level[1])
- var queue=[[source,Vector2i.DOWN]]
+const AREA=Rect2(35,184,650,840)
+static func pos(k):
+ return Vector2(84,236)+Vector2(cell(k))*92
+
+static func model(k,t):
+ return {"p":pos(k),"type":t>>1,"angle":PI/4 if t%2==0 else -PI/4}
+
+static func solution(level):
+ var items={}
+ for k in level[4]: items[k]=model(k,level[4][k])
+ return items
+
+static func edges(box):
+ var a=box.position
+ var b=box.end
+ var c=Vector2(a.x,b.y)
+ var d=Vector2(b.x,a.y)
+ return [[a,c],[c,b],[b,d],[d,a]]
+
+# Project onto the optical axis for lenses, portals and receivers.
+static func along(p,d,center,radius):
+ var v=center-p
+ if absf(v.cross(d))>radius: return INF
+ var dist=v.dot(d)
+ return dist if dist>0.05 else INF
+
+static func trace(level,items):
  var gates=portals(level)
+ var walls=edges(AREA)
+ for k in level[3]: walls.append_array(edges(Rect2(pos(k)-Vector2(39,39),Vector2(78,78))))
+ var queue=[[pos(level[1]),Vector2.DOWN,1,0.0]]
  var seen={}
  var lit={}
  var lines=[]
- while queue.size():
+ # Bounded even when a nearly parallel ray keeps bouncing between two splitters.
+ while queue.size() and lines.size()<192:
   var ray=queue.pop_back()
   var p=ray[0]
   var d=ray[1]
-  var state=Vector4i(p.x,p.y,d.x,d.y)
+  var side=ray[2]
+  var spread=ray[3]
+  var state=Vector4i(roundi(p.x*20),roundi(p.y*20),roundi(d.x*10000),roundi(d.y*10000))
   if seen.has(state): continue
   seen[state]=true
-  var q=p+d
-  if not Rect2i(0,0,7,9).has_point(q):
-   lines.append([Vector2(p),Vector2(p)+Vector2(d)*0.45])
-   continue
-  var k=q.x*10+q.y
-  if k in level[3]:
-   lines.append([Vector2(p),Vector2(p)+Vector2(d)*0.58])
-   continue
-  lines.append([Vector2(p),Vector2(q)])
-  if k in gates:
-   # Preserve heading. A visited exit and heading ends a portal loop.
-   queue.append([cell(gates[1-gates.find(k)]),d])
-  elif k in level[2]:
-   lit[k]=true
-  elif q!=source:
-   var t=pieces.get(k,-1)
-   if t<0 or t==2 or t==3: queue.append([q,d])
-   if t==4:
-    for signum in [-1,1]:
-     var v=Vector2(d).rotated(signum*PI/4).normalized()
-     queue.append([q,Vector2i(v.round())])
-   elif t>=0:
-    queue.append([q,Vector2i(d.y,d.x)*(1 if t%2==0 else -1)])
+  var far=p+d*1400
+  var dist=1400.0
+  var kind="stop"
+  var hit=-1
+  for edge in walls:
+   var x=Geometry2D.segment_intersects_segment(p,far,edge[0],edge[1])
+   if x!=null: dist=minf(dist,p.distance_to(x))
+  for k in level[2]+gates+[level[1]]:
+   var t=along(p,d,pos(k),27)
+   if t<dist:
+    dist=t
+    kind="fixed"
+    hit=k
+  for id in items:
+   var m=items[id]
+   var t=INF
+   if m.type==2:
+    t=along(p,d,m.p,24)
+   else:
+    var axis=Vector2.from_angle(m.angle)
+    var den=d.cross(axis)
+    if absf(den)>0.00001:
+     var v=m.p-p
+     if absf(v.cross(d)/den)<=33.0: t=v.cross(axis)/den
+   if t>0.05 and t<dist:
+    dist=t
+    kind="piece"
+    hit=id
+  var q=p+d*dist
+  var wide=minf(1.0,spread+dist/310.0) if spread>0 else 0.0
+  lines.append([p,q,side,spread,wide])
+  if kind=="fixed":
+   if hit in gates:
+    var exit_point=pos(gates[1-gates.find(hit)])+(q-pos(hit))
+    queue.append([exit_point,d,side,wide])
+   elif hit in level[2]: lit[hit]=true
+  elif kind=="piece":
+   var m=items[hit]
+   if m.type==2:
+    for s in [-1,1]: queue.append([q,d.rotated(s*PI/4).normalized(),-s,0.01])
+   else:
+    if m.type==1: queue.append([q,d,side,maxf(0.01,wide)])
+    var reflected=d.bounce(Vector2.from_angle(m.angle).orthogonal()).normalized()
+    queue.append([q,reflected,-side,maxf(0.01,wide)])
  return {"lines":lines,"lit":lit}

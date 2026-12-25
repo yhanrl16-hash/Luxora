@@ -10,6 +10,11 @@ func tap(p,end=null):
   e.button_index=MOUSE_BUTTON_LEFT
   e.pressed=down
   g._input(e)
+func rotate_by(center,delta):
+ var handle=Vector2.RIGHT*54
+ if center.x>600: handle=-handle
+ tap(center+handle,center+handle.rotated(delta))
+
 func run():
  g=Game.new()
  g.save_path="user://test_only.cfg"
@@ -17,11 +22,28 @@ func run():
  root.add_child(g)
  tap(g.pos(21))
  tap(g.pos(21),g.pos(22))
- assert(g.board.has(22))
+ assert(g.near_item(g.pos(22))!=-1)
  tap(Vector2(100,1210))
- assert(g.board.has(21))
+ assert(g.near_item(g.pos(21))!=-1)
  tap(g.pos(21),Vector2(200,1090))
  assert(g.board.is_empty())
+ var free=Vector2(180.25,458.75)
+ tap(free)
+ var id=g.active
+ assert(g.board[id].p==free)
+ g.press(free)
+ g.motion(free+Vector2(46,0))
+ assert(g.result.lines.size()==1)
+ g.cancel_drag()
+ assert(g.result.lines.size()==2)
+ var delta=deg_to_rad(17.3)
+ rotate_by(free,delta)
+ assert(absf(g.board[id].angle+PI/4-delta)<0.00001)
+ var ray=g.result.lines[1]
+ assert((ray[1]-ray[0]).normalized().distance_to(Vector2.LEFT.rotated(2*delta))<0.0001)
+ tap(Vector2(100,1210))
+ assert(absf(g.board[id].angle+PI/4)<0.00001)
+ tap(Vector2(360,1200))
  tap(Vector2(580,1200))
  assert(g.hint==15 and g.hint_text().contains("Coloque"))
  tap(g.pos(15))
@@ -41,8 +63,9 @@ func run():
    var t=g.level[4][k]
    tap(Vector2(134+226*(t>>1),1074),g.pos(k))
    if g.won: break
-   if g.board[k]!=t: tap(g.pos(k))
+   if t==0 or t==2: rotate_by(g.pos(k),PI/2)
    if g.won: break
+  if not g.won: print("Failed ",n+1,g.board)
   assert(g.won)
   print(n+1," solved in ",g.moves)
   tap(Vector2(360,1140))
