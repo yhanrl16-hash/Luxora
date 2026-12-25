@@ -15,11 +15,33 @@ func rotate_by(center,delta):
  if center.x>600: handle=-handle
  tap(center+handle,center+handle.rotated(delta))
 
+func touch(from,to):
+ var down=InputEventScreenTouch.new()
+ down.position=from
+ down.pressed=true
+ g._input(down)
+ var move=InputEventScreenDrag.new()
+ move.position=to
+ g._input(move)
+ var up=InputEventScreenTouch.new()
+ up.position=to
+ g._input(up)
+
 func run():
  g=Game.new()
  g.save_path="user://test_only.cfg"
  DirAccess.remove_absolute(ProjectSettings.globalize_path(g.save_path))
  root.add_child(g)
+ var point=Vector2(177.25,435.5)
+ touch(Vector2(134,1074),point)
+ assert(g.board[g.active].p==point)
+ touch(point,point+Vector2(0,31.25))
+ assert(g.board[g.active].p==point+Vector2(0,31.25))
+ touch(Vector2(300,155),Vector2(211,155))
+ assert(absf(g.board[g.active].angle-73.0/424*TAU)<0.0001)
+ assert(g.result.colors.size()==7)
+ print("Native touch: placement, drag and angle OK")
+ touch(Vector2(360,1200),Vector2(360,1200))
  tap(g.pos(21))
  tap(g.pos(21),g.pos(22))
  assert(g.near_item(g.pos(22))!=-1)
