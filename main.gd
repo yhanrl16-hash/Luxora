@@ -4,7 +4,7 @@ const START=Vector2(84,236)
 const GOLD=Color("ffce79")
 const ICE=Color("77edff")
 const NAMES=["Espelho","Divisor","Prisma","Biconvexa","Bicôncava","Plano-convexa","Plano-côncava","Menisco positivo","Menisco negativo"]
-var lens_menu=false
+var tray=[]
 const LENS_PLUS=Color("71ffe0")
 const LENS_MINUS=Color("ecacff")
 var num=0
@@ -37,9 +37,12 @@ func _ready():
  start(mini(unlocked,O.MAPS.size()-1))
 
 func start(n):
- lens_menu=false
  num=n
  level=O.MAPS[n]
+ tray=[0,1,2]
+ for code in level[4].values():
+  var kind=code>>1
+  if kind>=3 and kind not in tray: tray.append(kind)
  board={}
  history=[]
  won=false
@@ -55,7 +58,6 @@ func start(n):
 func count_left(i):
  var total=0
  for v in level[4].values(): total+=int(v>>1==i)
- if i>=3: total=maxi(1,total)
  for v in board.values(): total-=int(v.type==i)
  return total
 
@@ -108,7 +110,7 @@ func hint_text():
   if board[id].type!=t>>1: return "Afaste a peça do círculo dourado"
   if target.distance_to(board[id].p)>3: return "Centralize a peça no círculo dourado"
   return "Use o anel para girar até a linha dourada"
- if t>=6: return "Lentes • "+NAMES[t>>1]+" no círculo dourado"
+ if t>=6: return NAMES[t>>1]+" no círculo dourado"
  if not count_left(t>>1): return "Mova um "+NAMES[t>>1].to_lower()+" para o círculo"
  return "Coloque um "+NAMES[t>>1].to_lower()+" no círculo"
 
@@ -125,18 +127,6 @@ func show_hint():
 func press(p):
  pointer=p
  slider=false
- if lens_menu:
-  lens_menu=false
-  for j in 6:
-   if Rect2(lens_card(j)-Vector2(149,86),Vector2(298,172)).has_point(p):
-    if count_left(j+3)>0:
-     selected=j+3
-     active=-1
-    break
-  return
- if p.x<175 and p.y<70 and not won:
-  lens_menu=true
-  return
  if active in board and board[active].type!=2 and p.y>=124 and p.y<=184:
   before=board.duplicate(true)
   turning=true
@@ -167,11 +157,12 @@ func press(p):
  turning=false
  offset=Vector2.ZERO
  if p.y>=1024:
-  var i=clampi(int((p.x-12)/232),0,2)
-  active=-1
-  if count_left(i):
-   selected=i
-   drag=-2
+  for i in tray.size():
+   if tray_rect(i).has_point(p) and count_left(tray[i])>0:
+    active=-1
+    selected=tray[i]
+    drag=-2
+    break
   return
  var id=near_item(p)
  if id!=-1:
@@ -305,9 +296,6 @@ func draw_spectrum():
      line(a,b,c,2.8)
      draw_circle(a.lerp(b,fmod(time*155.0/length,1.0)),1.6,c.lightened(0.35))
 
-func lens_card(j):
- return Vector2(200+320*(j%2),396+201*floori(j/2.0))
-
 func lens_shape(p,kind,angle):
  var i=kind-3
  var c=LENS_PLUS if O.FOCAL[i]>0 else LENS_MINUS
@@ -333,19 +321,37 @@ func lens_shape(p,kind,angle):
  draw_polyline(outline,c,2.8,true)
  draw_circle(p,2,Color.WHITE)
 
-func draw_lens_menu():
- draw_rect(Rect2(0,0,720,1280),Color(0.01,0.025,0.07,0.94))
- label("Lentes",360,165,43,GOLD)
- label("Escolha uma lente e toque no tabuleiro",360,223,25)
- for j in 6:
-  var p=lens_card(j)
-  var c=LENS_PLUS if j%2==0 else LENS_MINUS
-  panel(p,298,172,Color("15233c"),c)
-  lens_shape(p-Vector2(0,41),j+3,PI/2)
-  label(NAMES[j+3],p.x,p.y+22,24)
-  var action="Converge" if j%2==0 else "Diverge"
-  label(action if count_left(j+3)>0 else "Em uso",p.x,p.y+59,21,c)
- label("Toque fora das opções para voltar",360,988,23,ICE)
+# Drawing and hit testing share the same layout, including depleted pieces.
+func tray_rect(i):
+ var step=680.0/tray.size()
+ var height=86 if tray.size()==3 else 100
+ return Rect2(25+step*i,1030,step-10,height)
+
+func draw_tray():
+ for i in tray.size():
+  var kind=tray[i]
+  var rect=tray_rect(i)
+  var p=rect.get_center()
+  var amount=count_left(kind)
+  var accent=ICE
+  if kind>=3: accent=LENS_PLUS if O.FOCAL[kind-3]>0 else LENS_MINUS
+  var chosen=kind==selected and amount>0
+  panel(p,rect.size.x,rect.size.y,Color("1c3547") if chosen else Color("131f34"),accent if chosen else Color("304564"))
+  var ink=Color.WHITE if amount else Color("8e9ab1")
+  if tray.size()==3:
+   piece(p-Vector2(62,0),kind*2)
+   label(NAMES[kind],p.x+34,1072,23,ink)
+   label("× %d"%amount,p.x+34,1101,22,accent)
+  else:
+   draw_set_transform(p+Vector2(-22,-18),0,Vector2(0.72,0.72))
+   piece(Vector2.ZERO,kind*2,PI/2 if kind>=3 else PI/4)
+   draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+   label("×%d"%amount,p.x+26,p.y-10,21,accent if amount else ink)
+   var title=NAMES[kind].replace("Menisco positivo","Menisco +").replace("Menisco negativo","Menisco −")
+   var font_size=21
+   while font_size>15 and ThemeDB.fallback_font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x>rect.size.x-10:
+    font_size-=1
+   label(title,p.x,p.y+33,font_size,ink)
 
 func draw_screens():
  for screen in O.screens(level):
@@ -384,10 +390,7 @@ func piece(p,t,angle=PI/4):
 func _draw():
  for j in 115:
   draw_circle(Vector2((j*571)%720,(j*j*37)%1280),1+j%2,Color(ICE,0.16+0.11*sin(time+j)))
- if not won:
-  panel(Vector2(91,38),150,54,Color("15233c"),ICE)
-  label("Lentes",91,47,24,ICE)
- label("L U X O R A    1.5",360,56,29,GOLD)
+ label("L U X O R A    1.6",360,56,29,GOLD)
  label("%02d   /   %s"%[num+1,level[0]],360,113,39)
  if num>0: label("‹",72,105,67,ICE)
  if num<mini(unlocked,O.MAPS.size()-1): label("›",648,105,67,ICE)
@@ -464,12 +467,7 @@ func _draw():
   label("Fase concluída!" if num<O.MAPS.size()-1 else "Constelação completa!",360,1129,38,GOLD)
   label("Toque para avançar" if num<O.MAPS.size()-1 else "Jogar novamente",360,1183,28)
   return
- for i in 3:
-  var p=Vector2(134+226*i,1074)
-  panel(p,211,85,Color("172840"),ICE if selected==i else Color("2a4058"))
-  piece(p-Vector2(62,0),i*2)
-  label(NAMES[i],p.x+34,1072,23)
-  label("× %d"%count_left(i),p.x+34,1101,22,ICE)
+ draw_tray()
  var msg=["Centro para mover • Anel para girar","Divisor reflete e deixa a luz passar","Prisma separa a luz branca em cores"][mini(2,selected)]
  if num==0: msg="Use o prisma para levar amarelo ao centro"
  if num==12: msg="Portais violetas mantêm a direção do raio"
@@ -477,7 +475,7 @@ func _draw():
   if k not in result.lit:
    msg="A luz branca precisa de um prisma" if result.contacts[k].has(O.WHITE) else "Alinhe a cor do cristal com o centro"
    break
- if num>=18 and num<24: msg="Abra Lentes para ajustar o trajeto"
+ if tray.size()>3: msg="Arraste a lente da bandeja para o tabuleiro"
  if num>=24: msg=["Passe pela fenda dourada","Use as duas fendas","Só passa a cor indicada","Fenda e filtro verde"][num-24]
  if selected>=3:
   msg=NAMES[selected]+(" • Converge" if O.FOCAL[selected-3]>0 else " • Diverge")
@@ -494,4 +492,3 @@ func _draw():
   piece(pointer,selected*2,-PI/4)
  if drag in board and not turning and not valid(pointer+offset):
   draw_arc(pointer+offset,34,0,TAU,40,Color("ff738e"),3,true)
- if lens_menu: draw_lens_menu()

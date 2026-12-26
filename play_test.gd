@@ -32,18 +32,27 @@ func run():
  g.save_path="user://test_only.cfg"
  DirAccess.remove_absolute(ProjectSettings.globalize_path(g.save_path))
  root.add_child(g)
- for j in 6:
-  touch(Vector2(90,37),Vector2(90,37))
-  assert(g.lens_menu)
+ assert(g.tray==[0,1,2])
+ assert(g.count_left(3)==0)
+ for n in [18,19,20,21,22,23,27]:
+  g.start(n)
+  assert(g.tray.size()==(5 if n==23 else 4))
   await process_frame
-  var card=g.lens_card(j)
-  touch(card,card)
-  assert(not g.lens_menu and g.selected==j+3)
-  touch(g.pos(14),g.pos(14))
-  assert(g.board[g.active].type==j+3 and g.result.margins.size()>0)
-  await process_frame
-  touch(Vector2(360,1200),Vector2(360,1200))
- print("Lens menu and touch OK")
+  for slot in range(3,g.tray.size()):
+   var kind=g.tray[slot]
+   var card=g.tray_rect(slot).get_center()
+   var point_on_board=g.pos(14) if n!=27 else g.pos(34)
+   touch(card,point_on_board)
+   assert(g.board[g.active].type==kind and g.count_left(kind)==0)
+   await process_frame
+   touch(point_on_board,card)
+   assert(g.board.is_empty() and g.count_left(kind)==1)
+   tap(Vector2(100,1210))
+   assert(g.count_left(kind)==0)
+   tap(Vector2(360,1200))
+   assert(g.count_left(kind)==1)
+ print("Tray, returns, undo and reset OK")
+ g.start(0)
  var point=Vector2(177.25,435.5)
  touch(Vector2(134,1074),point)
  assert(g.board[g.active].p==point)
@@ -106,12 +115,15 @@ func run():
   for k in g.level[4]:
    var t=g.level[4][k]
    var m=Game.O.model(k,t)
+   var slot=g.tray.find(m.type)
+   assert(slot>=0)
+   var center=g.tray_rect(slot).get_center()
    if t>=6:
-    tap(Vector2(90,38))
-    tap(g.lens_card(m.type-3))
-    tap(m.p)
+    touch(center,center)
+    assert(g.selected==m.type)
+    touch(m.p,m.p)
    else:
-    tap(Vector2(134+226*(t>>1),1074),m.p)
+    tap(center,m.p)
    if g.won: break
    if m.type!=2 and m.angle>0: rotate_by(m.p,PI/2)
    if g.won: break
