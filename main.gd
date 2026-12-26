@@ -390,7 +390,7 @@ func piece(p,t,angle=PI/4):
 func _draw():
  for j in 115:
   draw_circle(Vector2((j*571)%720,(j*j*37)%1280),1+j%2,Color(ICE,0.16+0.11*sin(time+j)))
- label("L U X O R A    1.6",360,56,29,GOLD)
+ label("L U X O R A    1.7",360,56,29,GOLD)
  label("%02d   /   %s"%[num+1,level[0]],360,113,39)
  if num>0: label("‹",72,105,67,ICE)
  if num<mini(unlocked,O.MAPS.size()-1): label("›",648,105,67,ICE)
@@ -420,6 +420,10 @@ func _draw():
   line(sun+d*23,sun+d*34,GOLD,4)
  draw_circle(sun,18,GOLD)
  draw_circle(sun,11,Color.WHITE)
+ var forward=O.direction(level)
+ var base=sun+forward*28
+ var side=forward.orthogonal()*9
+ draw_colored_polygon(PackedVector2Array([base-side,base+side,sun+forward*45]),GOLD)
  for i in level[2].size():
   var k=level[2][i]
   var p=O.target(level,k)

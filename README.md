@@ -39,3 +39,7 @@ As fases 19 a 24 exploram as lentes. A biconvexa, a plano-convexa e o menisco po
 O cálculo usa uma aproximação de lente delgada com distâncias focais de ±120, ±175 e ±235 pixels. A luz mantém a cor ao atravessar o vidro.
 
 Nas fases 25 a 28, a faixa opaca bloqueia a luz. As marcas douradas delimitam as fendas abertas. Nas fendas coloridas só passa a cor indicada. Passe a luz branca por um prisma antes do filtro. As fendas usam óptica geométrica, sem simulação de difração ou interferência.
+
+## Direção da luz · 1.7
+
+A fonte pode ficar em qualquer uma das quatro bordas. Uma seta dourada no sol indica o sentido inicial. A posição e a direção são fixas em cada fase e permanecem iguais ao reiniciar. O último campo dos mapas define a direção do feixe e das linhas auxiliares das lentes.

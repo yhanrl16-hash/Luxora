@@ -41,7 +41,10 @@ func run():
   for slot in range(3,g.tray.size()):
    var kind=g.tray[slot]
    var card=g.tray_rect(slot).get_center()
-   var point_on_board=g.pos(14) if n!=27 else g.pos(34)
+   var point_on_board=Vector2.ZERO
+   for item in Game.O.solution(g.level).values():
+    if item.type==kind: point_on_board=item.p
+   assert(g.valid(point_on_board))
    touch(card,point_on_board)
    assert(g.board[g.active].type==kind and g.count_left(kind)==0)
    await process_frame
@@ -109,6 +112,11 @@ func run():
  g.start(0)
  for n in Game.O.MAPS.size():
   assert(g.num==n)
+  var initial=g.result.white[0].duplicate()
+  tap(Vector2(360,1200))
+  assert(g.result.white[0]==initial)
+  g.show_hint()
+  assert(g.hint==g.level[4].keys()[0])
   for gate in Game.O.portals(g.level):
    tap(g.pos(gate))
    assert(g.board.is_empty())

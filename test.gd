@@ -24,7 +24,7 @@ func _init():
  check(prism.lit.size()==2,"Matching pair")
  level[6]=[6,6]
  var partial=O.trace(level,O.solution(level))
- check(partial.lit.size()==1 and partial.lit.has(66),"Partial match")
+ check(partial.lit.size()==1 and partial.lit.has(level[2][1]),"Partial match")
  level[6]=[6,0]
  var wrong=O.trace(level,O.solution(level))
  check(wrong.contacts.size()==2 and wrong.lit.is_empty(),"Wrong color accepted")
@@ -48,9 +48,18 @@ func _init():
  gate[1][0][2]=2
  check(not O.trace(filtered,O.solution(filtered)).lit.has(4),"Wrong filter leaked")
  print("Six focal lengths, slit, double slit and filter verified")
+ var directions={}
  for l in O.MAPS:
   var pieces=O.solution(l)
   var res=O.trace(l,pieces)
+  var forward=O.direction(l)
+  directions[forward]=directions.get(forward,0)+1
+  var beam=res.white[0]
+  check(beam[0]==O.pos(l[1]) and (beam[1]-beam[0]).normalized().is_equal_approx(forward),l[0]+" launch")
+  check(not O.AREA.has_point(beam[0]-forward*60),l[0]+" edge")
+  for margin in res.margins:
+   if margin[0].distance_to(beam[0])<11:
+    check(absf((margin[0]-beam[0]).dot(forward))<0.001,l[0]+" lens margin")
   check(res.lit.size()==l[2].size(),l[0]+" incomplete")
   for id in pieces:
    if pieces[id].type>=3:
@@ -61,5 +70,7 @@ func _init():
    check(k not in l[2] and k not in l[3] and k!=l[1] and k not in O.portals(l),l[0]+" overlap")
    if pieces[k].type==2: pieces.erase(k)
   check(O.trace(l,pieces).lit.is_empty(),l[0]+" no prism")
+ check(directions.size()==4,"Missing side")
+ print("Emission directions ",directions)
  print("Maps: ",O.MAPS.size()," errors: ",errors)
  quit(errors)
