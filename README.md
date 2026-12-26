@@ -30,9 +30,9 @@ As fases 13 a 18 introduzem portais em pares. O feixe entra por qualquer um dele
 
 O círculo vermelho indica posição inválida. Soltar a peça ali cancela o movimento. A dica distingue colocar, mover, girar e devolver peças. Para criar uma fase com portais, acrescente ao mapa os portais no sexto campo, por exemplo `[13,55]`. Use uma lista vazia nas demais fases. O sétimo campo indica as cores exigidas de 0 a 6 (vermelho, laranja, amarelo, verde, ciano, azul e violeta). O oitavo indica os deslocamentos em pixels dos centros dos cristais.
 
-## Lentes e obstáculos · 1.5
+## Lentes e obstáculos · 1.6
 
-O botão **Lentes** fica no canto superior esquerdo desde a primeira fase. Escolha uma das seis lentes e toque em uma posição livre. Para ajustar a direção, selecione a lente e use o anel ou a barra Girar. Para recuperar uma lente, arraste-a para a bandeja. Há uma unidade de cada formato por fase.
+A bandeja mantém **Espelho**, **Divisor** e **Prisma** nas três primeiras posições. Nas fases 19 a 24 e 28, as lentes previstas na fase aparecem à direita, cada uma com seu estoque. Na fase 24, o menisco negativo e a biconvexa aparecem juntos. Arraste a lente ou selecione e toque no tabuleiro. Use o anel ou a barra Girar para ajustar a orientação. Arraste a peça de volta à bandeja para devolvê-la.
 
 As fases 19 a 24 exploram as lentes. A biconvexa, a plano-convexa e o menisco positivo convergem raios paralelos. A bicôncava, a plano-côncava e o menisco negativo os afastam. Para desviar o raio central, mova o centro da lente um pouco para o lado. As linhas brancas finas ajudam a enxergar o foco e só servem como guia.
 
