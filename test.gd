@@ -28,10 +28,35 @@ func _init():
  level[6]=[6,0]
  var wrong=O.trace(level,O.solution(level))
  check(wrong.contacts.size()==2 and wrong.lit.is_empty(),"Wrong color accepted")
+ for j in 6:
+  var lens={"type":j+3,"p":Vector2.ZERO,"angle":0.0}
+  var central=O.refract_lens(Vector2.DOWN,Vector2.ZERO,lens)
+  check(central.is_equal_approx(Vector2.DOWN),"Center changed")
+  var d=O.refract_lens(Vector2.DOWN,Vector2(10,0),lens)
+  check((d.x<0)==(j%2==0),"Wrong convergence")
+  check(absf(10+d.x*O.FOCAL[j]/d.y)<0.001,"Focal distance")
+ var slit=O.MAPS[24]
+ var blocked=O.trace(slit,{})
+ check(is_equal_approx(blocked.white[0][1].y,420),"Opaque wall leaked")
+ var through=O.trace(slit,{11:O.model(11,0),31:O.model(31,0)})
+ check(through.white[-1][1].y>420,"Slit blocked light")
+ var double=O.screens(O.MAPS[25])[0]
+ check(O.passes(double,268,1) and O.passes(double,452,5) and not O.passes(double,360,1),"Double slit")
+ var filtered=O.MAPS[26].duplicate(true)
+ var gate=O.screens(filtered)[0]
+ check(O.passes(gate,162,0) and not O.passes(gate,162,1) and not O.passes(gate,162,O.WHITE),"Color gate")
+ gate[1][0][2]=2
+ check(not O.trace(filtered,O.solution(filtered)).lit.has(4),"Wrong filter leaked")
+ print("Six focal lengths, slit, double slit and filter verified")
  for l in O.MAPS:
   var pieces=O.solution(l)
   var res=O.trace(l,pieces)
   check(res.lit.size()==l[2].size(),l[0]+" incomplete")
+  for id in pieces:
+   if pieces[id].type>=3:
+    var reduced=pieces.duplicate()
+    reduced.erase(id)
+    check(O.trace(l,reduced).lit.size()<l[2].size(),l[0]+" lens has no effect")
   for k in l[4]:
    check(k not in l[2] and k not in l[3] and k!=l[1] and k not in O.portals(l),l[0]+" overlap")
    if pieces[k].type==2: pieces.erase(k)

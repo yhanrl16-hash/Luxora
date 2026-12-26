@@ -32,6 +32,18 @@ func run():
  g.save_path="user://test_only.cfg"
  DirAccess.remove_absolute(ProjectSettings.globalize_path(g.save_path))
  root.add_child(g)
+ for j in 6:
+  touch(Vector2(90,37),Vector2(90,37))
+  assert(g.lens_menu)
+  await process_frame
+  var card=g.lens_card(j)
+  touch(card,card)
+  assert(not g.lens_menu and g.selected==j+3)
+  touch(g.pos(14),g.pos(14))
+  assert(g.board[g.active].type==j+3 and g.result.margins.size()>0)
+  await process_frame
+  touch(Vector2(360,1200),Vector2(360,1200))
+ print("Lens menu and touch OK")
  var point=Vector2(177.25,435.5)
  touch(Vector2(134,1074),point)
  assert(g.board[g.active].p==point)
@@ -93,12 +105,19 @@ func run():
    assert(g.board.is_empty())
   for k in g.level[4]:
    var t=g.level[4][k]
-   tap(Vector2(134+226*(t>>1),1074),g.pos(k))
+   var m=Game.O.model(k,t)
+   if t>=6:
+    tap(Vector2(90,38))
+    tap(g.lens_card(m.type-3))
+    tap(m.p)
+   else:
+    tap(Vector2(134+226*(t>>1),1074),m.p)
    if g.won: break
-   if t==0 or t==2: rotate_by(g.pos(k),PI/2)
+   if m.type!=2 and m.angle>0: rotate_by(m.p,PI/2)
    if g.won: break
   if not g.won: print("Failed ",n+1,g.board)
   assert(g.won)
+  await process_frame
   print(n+1," solved in ",g.moves)
   tap(Vector2(360,1140))
  var fresh=Game.new()
