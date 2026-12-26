@@ -21,7 +21,38 @@ const MAPS = [
  ["Cascata",60,[2,65,58],[3,13,23,43,53,63,36],{61:4,52:4,32:3,17:0,47:4},[35,15],[4,3,2],[Vector2(0,7),Vector2(0,0),Vector2(-7,7)]],
  ["Eclipse",0,[60,68,28],[12,22,31,36,45,56],{3:4,14:4,24:4,18:0},[42,51],[5,1,2],[Vector2(-9,-9),Vector2(-11,11),Vector2(0,-7)]],
  ["Quatro órbitas",30,[7,28,48,67],[4,14,24,34,44,54,64],{36:4,27:4,47:4},[32,35],[0,2,4,6],[Vector2(0,-10),Vector2(-2,0),Vector2(2,0),Vector2(0,-10)]],
+ ["Foco",10,[55],[15,16,52],{11:4,33:6},[],[3],[Vector2(25,-35)]],
+ ["Dispersão",50,[15],[35,41,53],{51:4,33:9},[],[3],[Vector2(-25,-35)]],
+ ["Meia-lua",30,[4,64],[23,43,35],{31:4,53:10},[],[2,4],[Vector2(-3,-3),Vector2(11,-13)]],
+ ["Campo aberto",30,[4,64],[24,44,37],{31:4,13:13},[],[3,2],[Vector2(-9,-12),Vector2(-3,3)]],
+ ["Menisco",0,[50,56],[21,15,35],{3:0,23:4,45:14},[],[2,4],[Vector2(3,3),Vector2(9,-11)]],
+ ["Dupla curva",60,[10,16],[51,55,35],{63:1,43:4,25:17,21:14},[],[3,2],[Vector2(8,-7),Vector2(-11,-14)]],
+ ["Fenda",10,[7,67],[15,55],{11:0,31:0,34:4},[],[0,6],[Vector2(-10,-10),Vector2(10,-10)],[[420,[[360,14,-1]]]]],
+ ["Fenda dupla",30,[5,65],[16,56],{32:4},[],[1,5],[Vector2(-7,-6),Vector2(7,-6)],[[512,[[268,13,-1],[452,13,-1]]]]],
+ ["Filtros",30,[4,64],[25,45],{31:4},[],[0,6],[Vector2(-10,-10),Vector2(10,-10)],[[512,[[162,22,0],[558,22,6]]]]],
+ ["Diafragma",10,[56],[15,16,52],{12:4,34:6},[],[3],[Vector2(25,-35)],[[328,[[176,13,-1]]],[696,[[489,19,3]]]]],
 ]
+# Each screen has a height coordinate and apertures [center, half-width, band].
+static func screens(level):
+ return level[8] if level.size()>8 else []
+
+static func passes(screen,x,band):
+ for gap in screen[1]:
+  if absf(x-gap[0])<=gap[1] and (gap[2]==WHITE or gap[2]==band):
+   return true
+ return false
+
+# Signed focal distances in board pixels, in order of the six lens shapes.
+const FOCAL=[120.0,-120.0,175.0,-175.0,235.0,-235.0]
+
+static func refract_lens(d,point,m):
+ var tangent=Vector2.from_angle(m.angle)
+ var normal=tangent.orthogonal()
+ if d.dot(normal)<0: normal=-normal
+ var slope=d.dot(tangent)/maxf(0.00001,d.dot(normal))
+ var height=(point-m.p).dot(tangent)
+ return (normal+tangent*(slope-height/FOCAL[m.type-3])).normalized()
+
 static func cell(k:int)->Vector2i:
  return Vector2i(k/10,k%10)
 
@@ -39,7 +70,12 @@ static func pos(k):
  return Vector2(84,236)+Vector2(cell(k))*92
 
 static func model(k,t):
- return {"p":pos(k),"type":t>>1,"angle":PI/4 if t%2==0 else -PI/4}
+ var angle=PI/4 if t%2==0 else -PI/4
+ var center=pos(k)
+ if t>=6:
+  angle=-angle
+  center+=Vector2.from_angle(angle)*20
+ return {"p":center,"type":t>>1,"angle":angle}
 
 static func solution(level):
  var items={}
@@ -70,9 +106,16 @@ static func trace(level,items):
  var white=[]
  var contacts={}
  var queue=[[pos(level[1]),Vector2.DOWN,WHITE,-1]]
+ # Two marginal rays visualize the width of a white beam through a lens.
+ var margins=[]
+ for m in items.values():
+  if m.type>=3:
+   for signum in [-1,1]:
+    queue.push_front([pos(level[1])+Vector2(signum*10,0),Vector2.DOWN,-2,-1])
+   break
  var seen={}
  # Bounded even when a nearly parallel ray keeps bouncing between two splitters.
- while queue.size() and lines.size()<1024:
+ while queue.size() and lines.size()+margins.size()<1024:
   var ray=queue.pop_back()
   var p=ray[0]
   var d=ray[1]
@@ -88,6 +131,11 @@ static func trace(level,items):
   for edge in walls:
    var x=Geometry2D.segment_intersects_segment(p,far,edge[0],edge[1])
    if x!=null: dist=minf(dist,p.distance_to(x))
+  if absf(d.y)>0.00001:
+   for screen in screens(level):
+    var t=(screen[0]-p.y)/d.y
+    if t>0.05 and t<dist and not passes(screen,p.x+t*d.x,band):
+     dist=t
   for k in level[2]+gates+[level[1]]:
    var t=along(p,d,target(level,k) if k in level[2] else pos(k),27)
    if t<dist:
@@ -112,14 +160,17 @@ static func trace(level,items):
     hit=id
   var q=p+d*dist
   var segment=[p,q,band]
-  lines.append(segment)
-  if band==WHITE: white.append(segment)
-  else: colors[band].append(segment)
+  if band==-2:
+   margins.append(segment)
+  else:
+   lines.append(segment)
+   if band==WHITE: white.append(segment)
+   else: colors[band].append(segment)
   if kind=="fixed":
    if hit in gates:
     var exit_point=pos(gates[1-gates.find(hit)])+(q-pos(hit))
     queue.append([exit_point,d,band,-1])
-   elif hit in level[2]:
+   elif hit in level[2] and band!=-2:
     var miss=q.distance_to(target(level,hit))
     if not contacts.has(hit): contacts[hit]={}
     contacts[hit][band]=q-target(level,hit)
@@ -128,6 +179,7 @@ static func trace(level,items):
   elif kind=="piece":
    var m=items[hit]
    if m.type==2:
+    if band==-2: continue
     # Only white light produces new colors. Later prisms preserve each band.
     var bands=range(7) if band==WHITE else [band]
     for s in [-1,1]:
@@ -135,8 +187,10 @@ static func trace(level,items):
       var angle=s*PI/4
       if band==WHITE: angle-=(color-3)*SPACING
       queue.append([q,d.rotated(angle).normalized(),color,hit])
+   elif m.type>=3:
+    queue.append([q,refract_lens(d,q,m),band,hit])
    else:
     if m.type==1: queue.append([q,d,band,hit])
     var reflected=d.bounce(Vector2.from_angle(m.angle).orthogonal()).normalized()
     queue.append([q,reflected,band,hit])
- return {"lines":lines,"lit":lit,"white":white,"colors":colors,"contacts":contacts}
+ return {"lines":lines,"lit":lit,"white":white,"colors":colors,"contacts":contacts,"margins":margins}

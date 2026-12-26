@@ -3,7 +3,10 @@ const O=preload("res://optics.gd")
 const START=Vector2(84,236)
 const GOLD=Color("ffce79")
 const ICE=Color("77edff")
-const NAMES=["Espelho","Divisor","Prisma"]
+const NAMES=["Espelho","Divisor","Prisma","Biconvexa","Bicôncava","Plano-convexa","Plano-côncava","Menisco positivo","Menisco negativo"]
+var lens_menu=false
+const LENS_PLUS=Color("71ffe0")
+const LENS_MINUS=Color("ecacff")
 var num=0
 var unlocked=0
 var level=[]
@@ -34,6 +37,7 @@ func _ready():
  start(mini(unlocked,O.MAPS.size()-1))
 
 func start(n):
+ lens_menu=false
  num=n
  level=O.MAPS[n]
  board={}
@@ -51,12 +55,14 @@ func start(n):
 func count_left(i):
  var total=0
  for v in level[4].values(): total+=int(v>>1==i)
+ if i>=3: total=maxi(1,total)
  for v in board.values(): total-=int(v.type==i)
  return total
 
 func choose():
  if count_left(selected)>0: return
- for i in 3:
+ for code in level[4].values():
+  var i=code>>1
   if count_left(i)>0:
    selected=i
    return
@@ -82,6 +88,8 @@ func near_item(p,r=35.0):
  return found
 
 func valid(p):
+ for screen in O.screens(level):
+  if absf(p.y-screen[0])<41: return false
  if not O.AREA.grow(-34).has_point(p): return false
  for k in level[2]+O.portals(level)+[level[1]]:
   if p.distance_to(O.target(level,k) if k in level[2] else pos(k))<62: return false
@@ -94,11 +102,13 @@ func valid(p):
 
 func hint_text():
  var t=level[4][hint]
- var id=near_item(pos(hint),66)
+ var target=O.model(hint,t).p
+ var id=near_item(target,66)
  if id!=-1:
   if board[id].type!=t>>1: return "Afaste a peça do círculo dourado"
-  if pos(hint).distance_to(board[id].p)>3: return "Centralize a peça no círculo dourado"
+  if target.distance_to(board[id].p)>3: return "Centralize a peça no círculo dourado"
   return "Use o anel para girar até a linha dourada"
+ if t>=6: return "Lentes • "+NAMES[t>>1]+" no círculo dourado"
  if not count_left(t>>1): return "Mova um "+NAMES[t>>1].to_lower()+" para o círculo"
  return "Coloque um "+NAMES[t>>1].to_lower()+" no círculo"
 
@@ -115,6 +125,18 @@ func show_hint():
 func press(p):
  pointer=p
  slider=false
+ if lens_menu:
+  lens_menu=false
+  for j in 6:
+   if Rect2(lens_card(j)-Vector2(149,86),Vector2(298,172)).has_point(p):
+    if count_left(j+3)>0:
+     selected=j+3
+     active=-1
+    break
+  return
+ if p.x<175 and p.y<70 and not won:
+  lens_menu=true
+  return
  if active in board and board[active].type!=2 and p.y>=124 and p.y<=184:
   before=board.duplicate(true)
   turning=true
@@ -260,6 +282,8 @@ func line(a,b,c,width):
 
 const SPECTRUM=[Color("ff304c"),Color("ff8c24"),Color("ffec32"),Color("40ff78"),Color("23dfff"),Color("4667ff"),Color("bc52ff")]
 func draw_spectrum():
+ for edge in result.margins:
+  line(edge[0],edge[1],Color(0.86,0.94,1,0.65),1.6)
  for segment in result.white:
   var a=segment[0]
   var b=segment[1]
@@ -281,7 +305,66 @@ func draw_spectrum():
      line(a,b,c,2.8)
      draw_circle(a.lerp(b,fmod(time*155.0/length,1.0)),1.6,c.lightened(0.35))
 
+func lens_card(j):
+ return Vector2(200+320*(j%2),396+201*floori(j/2.0))
+
+func lens_shape(p,kind,angle):
+ var i=kind-3
+ var c=LENS_PLUS if O.FOCAL[i]>0 else LENS_MINUS
+ var tangent=Vector2.from_angle(angle)
+ var normal=tangent.orthogonal()
+ var outline=PackedVector2Array()
+ for side in [-1,1]:
+  for step in 21:
+   var u=(1.0-step/10.0)*side
+   var bulge=1-u*u
+   var w=0.0
+   match i:
+    0: w=side*(2+11*bulge)
+    1: w=side*(14-10*bulge)
+    2: w=-6 if side<0 else -3+15*bulge
+    3: w=-8 if side<0 else 11-14*bulge
+    4: w=-10+6*bulge if side<0 else -7+18*bulge
+    5: w=-12+17*bulge if side<0 else 3+6*bulge
+   outline.append(p+tangent*(u*30)+normal*w)
+ glow(p,36,c)
+ draw_colored_polygon(outline,Color(c,0.38))
+ outline.append(outline[0])
+ draw_polyline(outline,c,2.8,true)
+ draw_circle(p,2,Color.WHITE)
+
+func draw_lens_menu():
+ draw_rect(Rect2(0,0,720,1280),Color(0.01,0.025,0.07,0.94))
+ label("Lentes",360,165,43,GOLD)
+ label("Escolha uma lente e toque no tabuleiro",360,223,25)
+ for j in 6:
+  var p=lens_card(j)
+  var c=LENS_PLUS if j%2==0 else LENS_MINUS
+  panel(p,298,172,Color("15233c"),c)
+  lens_shape(p-Vector2(0,41),j+3,PI/2)
+  label(NAMES[j+3],p.x,p.y+22,24)
+  var action="Converge" if j%2==0 else "Diverge"
+  label(action if count_left(j+3)>0 else "Em uso",p.x,p.y+59,21,c)
+ label("Toque fora das opções para voltar",360,988,23,ICE)
+
+func draw_screens():
+ for screen in O.screens(level):
+  var y=screen[0]
+  var left=O.AREA.position.x
+  for gap in screen[1]:
+   var a=gap[0]-gap[1]
+   var b=gap[0]+gap[1]
+   var c=GOLD if gap[2]<0 else SPECTRUM[gap[2]]
+   draw_rect(Rect2(left,y-7,a-left,14),Color("60748e"))
+   if gap[2]>=0: line(Vector2(a,y),Vector2(b,y),Color(c,0.72),9)
+   for x in [a,b]: line(Vector2(x,y-11),Vector2(x,y+11),c,4)
+   left=b
+  draw_rect(Rect2(left,y-7,O.AREA.end.x-left,14),Color("60748e"))
+
 func piece(p,t,angle=PI/4):
+ if t>=6:
+  lens_shape(p,t>>1,angle)
+  return
  var c=[ICE,Color("c99aff"),Color("ff94bd")][t>>1]
  glow(p,44,c)
  draw_arc(p,33,0,TAU,48,Color(c,0.55),2,true)
@@ -301,7 +384,10 @@ func piece(p,t,angle=PI/4):
 func _draw():
  for j in 115:
   draw_circle(Vector2((j*571)%720,(j*j*37)%1280),1+j%2,Color(ICE,0.16+0.11*sin(time+j)))
- label("L U X O R A    1.4",360,56,29,GOLD)
+ if not won:
+  panel(Vector2(91,38),150,54,Color("15233c"),ICE)
+  label("Lentes",91,47,24,ICE)
+ label("L U X O R A    1.5",360,56,29,GOLD)
  label("%02d   /   %s"%[num+1,level[0]],360,113,39)
  if num>0: label("‹",72,105,67,ICE)
  if num<mini(unlocked,O.MAPS.size()-1): label("›",648,105,67,ICE)
@@ -323,6 +409,7 @@ func _draw():
   for j in [-1,0,1]:
    line(p+Vector2(-18,j*12+6),p+Vector2(18,j*12-6),Color("526581"),3)
  draw_spectrum()
+ draw_screens()
  var sun=pos(level[1])
  glow(sun,53,GOLD)
  for j in 12:
@@ -367,8 +454,8 @@ func _draw():
    draw_circle(h,10,GOLD)
    draw_circle(h,5,Color("202e49"))
  if hint>=0:
-  draw_arc(pos(hint),41,0,TAU,50,GOLD,5,true)
   var model=O.model(hint,level[4][hint])
+  draw_arc(model.p,41,0,TAU,50,GOLD,5,true)
   if model.type!=2:
    var vec=Vector2.from_angle(model.angle)*39
    line(model.p-vec,model.p+vec,GOLD,3)
@@ -383,13 +470,17 @@ func _draw():
   piece(p-Vector2(62,0),i*2)
   label(NAMES[i],p.x+34,1072,23)
   label("× %d"%count_left(i),p.x+34,1101,22,ICE)
- var msg=["Centro para mover • Anel para girar","Divisor reflete e deixa a luz passar","Prisma separa a luz branca em cores"][selected]
+ var msg=["Centro para mover • Anel para girar","Divisor reflete e deixa a luz passar","Prisma separa a luz branca em cores"][mini(2,selected)]
  if num==0: msg="Use o prisma para levar amarelo ao centro"
  if num==12: msg="Portais violetas mantêm a direção do raio"
  for k in result.contacts:
   if k not in result.lit:
    msg="A luz branca precisa de um prisma" if result.contacts[k].has(O.WHITE) else "Alinhe a cor do cristal com o centro"
    break
+ if num>=18 and num<24: msg="Abra Lentes para ajustar o trajeto"
+ if num>=24: msg=["Passe pela fenda dourada","Use as duas fendas","Só passa a cor indicada","Fenda e filtro verde"][num-24]
+ if selected>=3:
+  msg=NAMES[selected]+(" • Converge" if O.FOCAL[selected-3]>0 else " • Diverge")
  if hint>=0: msg=hint_text()
  if active in board and board[active].type!=2 and hint<0:
   msg="Arraste o centro ou use a barra Girar"
@@ -403,3 +494,4 @@ func _draw():
   piece(pointer,selected*2,-PI/4)
  if drag in board and not turning and not valid(pointer+offset):
   draw_arc(pointer+offset,34,0,TAU,40,Color("ff738e"),3,true)
+ if lens_menu: draw_lens_menu()

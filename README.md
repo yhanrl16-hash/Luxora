@@ -4,7 +4,7 @@ Quebra-cabeça vertical para Godot 4. Testado com Godot 4.8 em modo sem janela. 
 
 Acenda todos os cristais ao mesmo tempo. Selecione uma peça e toque em um ponto livre ou arraste a peça da bandeja. Para mover, arraste o centro. Para girar um espelho ou divisor, selecione-o e arraste a barra Girar acima do tabuleiro ou o anel dourado em volta dele. O ângulo acompanha o gesto, sem encaixe. Afaste o dedo do centro durante o giro para aumentar a precisão. Solte sobre a bandeja para retirar a peça. O jogo responde diretamente ao toque no Android e ao mouse no computador.
 
-Na versão 1.4, a fonte emite luz branca. Apenas o prisma separa a luz branca em sete cores. Cada saída forma um leque estreito de aproximadamente 4,1° entre o vermelho e o violeta. Uma cor que atravessa outro prisma mantém sua identidade nas duas saídas.
+A fonte emite luz branca. Apenas o prisma separa a luz branca em sete cores. Cada saída forma um leque estreito de aproximadamente 4,1° entre o vermelho e o violeta. Uma cor que atravessa outro prisma mantém sua identidade nas duas saídas.
 
 Para concluir a fase, direcione a cor de cada cristal até o pequeno círculo central. Luz branca, outras cores e contatos apenas na borda não contam. Os cristais precisam ficar acesos simultaneamente. O jogo só confirma a vitória quando você solta a peça.
 
@@ -26,6 +26,16 @@ optics.gd define mapas, estoque e trajetórias. main.gd desenha a interface, ger
 
 ## Portais violetas
 
-As fases 13 a 18 introduzem portais em pares. O feixe entra por qualquer um deles e sai pelo outro na mesma direção, inclusive na diagonal. As duas casas ficam reservadas. Quem terminou as 12 fases originais começa na fase 13 com o mesmo arquivo de progresso.
+As fases 13 a 18 introduzem portais em pares. O feixe entra por qualquer um deles e sai pelo outro na mesma direção, inclusive na diagonal. As duas casas ficam reservadas. O progresso das fases anteriores é mantido.
 
 O círculo vermelho indica posição inválida. Soltar a peça ali cancela o movimento. A dica distingue colocar, mover, girar e devolver peças. Para criar uma fase com portais, acrescente ao mapa os portais no sexto campo, por exemplo `[13,55]`. Use uma lista vazia nas demais fases. O sétimo campo indica as cores exigidas de 0 a 6 (vermelho, laranja, amarelo, verde, ciano, azul e violeta). O oitavo indica os deslocamentos em pixels dos centros dos cristais.
+
+## Lentes e obstáculos · 1.5
+
+O botão **Lentes** fica no canto superior esquerdo desde a primeira fase. Escolha uma das seis lentes e toque em uma posição livre. Para ajustar a direção, selecione a lente e use o anel ou a barra Girar. Para recuperar uma lente, arraste-a para a bandeja. Há uma unidade de cada formato por fase.
+
+As fases 19 a 24 exploram as lentes. A biconvexa, a plano-convexa e o menisco positivo convergem raios paralelos. A bicôncava, a plano-côncava e o menisco negativo os afastam. Para desviar o raio central, mova o centro da lente um pouco para o lado. As linhas brancas finas ajudam a enxergar o foco e só servem como guia.
+
+O cálculo usa uma aproximação de lente delgada com distâncias focais de ±120, ±175 e ±235 pixels. A luz mantém a cor ao atravessar o vidro.
+
+Nas fases 25 a 28, a faixa opaca bloqueia a luz. As marcas douradas delimitam as fendas abertas. Nas fendas coloridas só passa a cor indicada. Passe a luz branca por um prisma antes do filtro. As fendas usam óptica geométrica, sem simulação de difração ou interferência.
