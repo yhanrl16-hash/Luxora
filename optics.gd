@@ -1,36 +1,36 @@
 extends RefCounted
-# Cell = 10*x+y. The source starts at the top, facing south.
+# Cell = 10*x+y. The last field sets the white beam direction.
 # 0/1 mirrors, 2/3 half mirrors, 4 prism.
-# name, source, crystals, walls, solution, gates, required bands, crystal offsets
+# name, source, crystals, walls, solution, gates, bands, offsets, screens, direction
 const MAPS = [
- ["Primeiro raio",10,[62],[17,32,33],{15:0,35:4},[],[2],[Vector2(3,3)]],
- ["Desvio",50,[17],[55,34,35,36],{51:4,42:4,12:1},[],[4],[Vector2(-10,0)]],
- ["Escadaria",0,[67],[4,14,52,53,54],{1:4,12:4,32:0,37:0},[],[3],[Vector2(0,0)]],
- ["Luz dupla",30,[48,64],[11,12,56],{33:4,44:4},[],[5,1],[Vector2(11,0),Vector2(0,7)]],
- ["Horizonte",50,[7,48],[56,34,24,15],{51:4,42:4,2:1},[],[2,4],[Vector2(11,0),Vector2(8,0)]],
- ["Gêmeos",10,[62,67],[15,36,34,44],{11:4,22:4,27:0},[],[1,4],[Vector2(0,11),Vector2(0,11)]],
- ["Leque",30,[6,66],[37,17,57],{33:4},[],[0,6],[Vector2(-10,-10),Vector2(10,-10)]],
- ["Asas",0,[61,67],[6,23,51,55],{4:0,34:4},[],[5,0],[Vector2(-7,-6),Vector2(-10,10)]],
- ["Aurora",30,[3,18,64],[27,57,35],{31:4,13:4},[],[0,4,2],[Vector2(0,-10),Vector2(8,0),Vector2(-3,3)]],
- ["Três sóis",10,[28,61,65],[32,35,46],{12:4,23:4,43:4},[],[3,5,1],[Vector2(0,0),Vector2(-8,-8),Vector2(-8,8)]],
- ["Refração",60,[2,6,38],[65,11,55],{63:4,54:4,34:3,24:4},[],[1,4,3],[Vector2(9,-9),Vector2(4,4),Vector2(0,0)]],
- ["Constelação",0,[20,60,28,68],[6,32,37,55],{3:4,14:4,24:2,44:3,42:3,62:1,41:0,21:0,64:2},[],[3,2,4,5],[Vector2(0,0),Vector2(-11,0),Vector2(-7,0),Vector2(-22,-1)]],
- ["Passagem",10,[38],[4,14,24,34,44,54,64],{56:4},[13,55],[6],[Vector2(7,6)]],
- ["Dois mundos",30,[38,66],[4,14,24,34,44,54,64],{32:0,25:4,36:4},[52,15],[0,5],[Vector2(-10,0),Vector2(0,-9)]],
- ["Salto oblíquo",30,[14,66],[25,35,45,54,12],{33:4},[15,41],[1,6],[Vector2(-11,-11),Vector2(10,-10)]],
- ["Cascata",60,[2,65,58],[3,13,23,43,53,63,36],{61:4,52:4,32:3,17:0,47:4},[35,15],[4,3,2],[Vector2(0,7),Vector2(0,0),Vector2(-7,7)]],
- ["Eclipse",0,[60,68,28],[12,22,31,36,45,56],{3:4,14:4,24:4,18:0},[42,51],[5,1,2],[Vector2(-9,-9),Vector2(-11,11),Vector2(0,-7)]],
- ["Quatro órbitas",30,[7,28,48,67],[4,14,24,34,44,54,64],{36:4,27:4,47:4},[32,35],[0,2,4,6],[Vector2(0,-10),Vector2(-2,0),Vector2(2,0),Vector2(0,-10)]],
- ["Foco",10,[55],[15,16,52],{11:4,33:6},[],[3],[Vector2(25,-35)]],
- ["Dispersão",50,[15],[35,41,53],{51:4,33:9},[],[3],[Vector2(-25,-35)]],
- ["Meia-lua",30,[4,64],[23,43,35],{31:4,53:10},[],[2,4],[Vector2(-3,-3),Vector2(11,-13)]],
- ["Campo aberto",30,[4,64],[24,44,37],{31:4,13:13},[],[3,2],[Vector2(-9,-12),Vector2(-3,3)]],
- ["Menisco",0,[50,56],[21,15,35],{3:0,23:4,45:14},[],[2,4],[Vector2(3,3),Vector2(9,-11)]],
- ["Dupla curva",60,[10,16],[51,55,35],{63:1,43:4,25:17,21:14},[],[3,2],[Vector2(8,-7),Vector2(-11,-14)]],
- ["Fenda",10,[7,67],[15,55],{11:0,31:0,34:4},[],[0,6],[Vector2(-10,-10),Vector2(10,-10)],[[420,[[360,14,-1]]]]],
- ["Fenda dupla",30,[5,65],[16,56],{32:4},[],[1,5],[Vector2(-7,-6),Vector2(7,-6)],[[512,[[268,13,-1],[452,13,-1]]]]],
- ["Filtros",30,[4,64],[25,45],{31:4},[],[0,6],[Vector2(-10,-10),Vector2(10,-10)],[[512,[[162,22,0],[558,22,6]]]]],
- ["Diafragma",10,[56],[15,16,52],{12:4,34:6},[],[3],[Vector2(25,-35)],[[328,[[176,13,-1]]],[696,[[489,19,3]]]]],
+ ["Primeiro raio", 10, [62], [17, 32, 33], {15: 0, 35: 4}, [], [2], [Vector2(3, 3)], [], Vector2.DOWN],
+ ["Desvio", 2, [66], [52, 44, 54, 64], {12: 4, 23: 4, 26: 0}, [], [4], [Vector2(0, 10)], [], Vector2.RIGHT],
+ ["Escadaria", 68, [1], [64, 54, 16, 15, 14], {67: 4, 56: 4, 36: 0, 31: 0}, [], [3], [Vector2(0, 0)], [], Vector2.UP],
+ ["Luz dupla", 64, [5, 27], [52, 42, 6], {34: 4, 25: 4}, [], [5, 1], [Vector2(0, 11), Vector2(-7, 0)], [], Vector2.LEFT],
+ ["Horizonte", 50, [7, 48], [56, 34, 24, 15], {51: 4, 42: 4, 2: 1}, [], [2, 4], [Vector2(11, 0), Vector2(8, 0)], [], Vector2.DOWN],
+ ["Gêmeos", 58, [6, 1], [53, 32, 34, 24], {57: 4, 46: 4, 41: 0}, [], [1, 4], [Vector2(0, -11), Vector2(0, -11)], [], Vector2.UP],
+ ["Leque", 4, [67, 61], [64, 66, 62], {34: 4}, [], [0, 6], [Vector2(-10, 10), Vector2(-10, -10)], [], Vector2.RIGHT],
+ ["Asas", 0, [61, 67], [6, 23, 51, 55], {4: 0, 34: 4}, [], [5, 0], [Vector2(-7, -6), Vector2(-10, 10)], [], Vector2.DOWN],
+ ["Aurora", 38, [65, 50, 4], [41, 11, 33], {37: 4, 55: 4}, [], [0, 4, 2], [Vector2(0, 10), Vector2(-8, 0), Vector2(3, -3)], [], Vector2.UP],
+ ["Três sóis", 6, [65, 11, 51], [24, 54, 63], {26: 4, 35: 4, 33: 4}, [], [3, 5, 1], [Vector2(0, 0), Vector2(-8, 8), Vector2(8, 8)], [], Vector2.RIGHT],
+ ["Refração", 60, [2, 6, 38], [65, 11, 55], {63: 4, 54: 4, 34: 3, 24: 4}, [], [1, 4, 3], [Vector2(9, -9), Vector2(4, 4), Vector2(0, 0)], [], Vector2.DOWN],
+ ["Constelação", 68, [48, 8, 40, 0], [62, 36, 31, 13], {65: 4, 54: 4, 44: 2, 24: 3, 26: 3, 6: 1, 27: 0, 47: 0, 4: 2}, [], [3, 2, 4, 5], [Vector2(0, 0), Vector2(11, 0), Vector2(7, 0), Vector2(22, 1)], [], Vector2.UP],
+ ["Passagem", 10, [38], [4, 14, 24, 34, 44, 54, 64], {56: 4}, [13, 55], [6], [Vector2(7, 6)], [], Vector2.DOWN],
+ ["Dois mundos", 38, [30, 2], [64, 54, 44, 34, 24, 14, 4], {36: 0, 43: 4, 32: 4}, [16, 53], [0, 5], [Vector2(10, 0), Vector2(0, 9)], [], Vector2.UP],
+ ["Salto oblíquo", 64, [22, 7], [13, 14, 15, 26, 42], {34: 4}, [12, 55], [1, 6], [Vector2(11, -11), Vector2(10, 10)], [], Vector2.LEFT],
+ ["Cascata", 8, [66, 3, 10], [65, 55, 45, 25, 15, 5, 32], {7: 4, 16: 4, 36: 3, 51: 0, 21: 4}, [33, 53], [4, 3, 2], [Vector2(0, -7), Vector2(0, 0), Vector2(7, -7)], [], Vector2.UP],
+ ["Eclipse", 0, [60, 68, 28], [12, 22, 31, 36, 45, 56], {3: 4, 14: 4, 24: 4, 18: 0}, [42, 51], [5, 1, 2], [Vector2(-9, -9), Vector2(-11, 11), Vector2(0, -7)], [], Vector2.DOWN],
+ ["Quatro órbitas", 38, [61, 40, 20, 1], [64, 54, 44, 34, 24, 14, 4], {32: 4, 41: 4, 21: 4}, [36, 33], [0, 2, 4, 6], [Vector2(0, 10), Vector2(2, 0), Vector2(-2, 0), Vector2(0, 10)], [], Vector2.UP],
+ ["Foco", 62, [16], [12, 2, 46], {52: 4, 34: 7}, [], [3], [Vector2(35, 25)], [], Vector2.LEFT],
+ ["Dispersão", 2, [56], [54, 13, 32], {12: 4, 34: 8}, [], [3], [Vector2(-35, 25)], [], Vector2.RIGHT],
+ ["Meia-lua", 64, [21, 27], [33, 35, 14], {54: 4, 36: 11}, [], [2, 4], [Vector2(3, -3), Vector2(13, 11)], [], Vector2.LEFT],
+ ["Campo aberto", 4, [47, 41], [45, 43, 64], {14: 4, 36: 12}, [], [3, 2], [Vector2(-12, 9), Vector2(3, 3)], [], Vector2.RIGHT],
+ ["Menisco", 61, [66, 6], [53, 12, 14], {31: 1, 33: 4, 15: 15}, [], [2, 4], [Vector2(-3, 3), Vector2(11, 9)], [], Vector2.LEFT],
+ ["Dupla curva", 60, [10, 16], [51, 55, 35], {63: 1, 43: 4, 25: 17, 21: 14}, [], [3, 2], [Vector2(8, -7), Vector2(-11, -14)], [], Vector2.DOWN],
+ ["Fenda", 10, [7, 67], [15, 55], {11: 0, 31: 0, 34: 4}, [], [0, 6], [Vector2(-10, -10), Vector2(10, -10)], [[420, [[360, 14, -1]]]], Vector2.DOWN],
+ ["Fenda dupla", 38, [63, 3], [52, 12], {36: 4}, [], [1, 5], [Vector2(7, 6), Vector2(-7, 6)], [[696, [[268, 13, -1], [452, 13, -1]]]], Vector2.UP],
+ ["Filtros", 30, [4, 64], [25, 45], {31: 4}, [], [0, 6], [Vector2(-10, -10), Vector2(10, -10)], [[512, [[162, 22, 0], [558, 22, 6]]]], Vector2.DOWN],
+ ["Diafragma", 10, [56], [15, 16, 52], {12: 4, 34: 6}, [], [3], [Vector2(25, -35)], [[328, [[176, 13, -1]]], [696, [[489, 19, 3]]]], Vector2.DOWN],
 ]
 # Each screen has a height coordinate and apertures [center, half-width, band].
 static func screens(level):
@@ -96,6 +96,9 @@ static func along(p,d,center,radius):
  var dist=v.dot(d)
  return dist if dist>0.05 else INF
 
+static func direction(level):
+ return level[9] if level.size()>9 else Vector2.DOWN
+
 static func trace(level,items):
  var gates=portals(level)
  var walls=edges(AREA)
@@ -105,13 +108,14 @@ static func trace(level,items):
  var colors=[[],[],[],[],[],[],[]]
  var white=[]
  var contacts={}
- var queue=[[pos(level[1]),Vector2.DOWN,WHITE,-1]]
+ var forward=direction(level)
+ var queue=[[pos(level[1]),forward,WHITE,-1]]
  # Two marginal rays visualize the width of a white beam through a lens.
  var margins=[]
  for m in items.values():
   if m.type>=3:
    for signum in [-1,1]:
-    queue.push_front([pos(level[1])+Vector2(signum*10,0),Vector2.DOWN,-2,-1])
+    queue.push_front([pos(level[1])+forward.orthogonal()*signum*10,forward,-2,-1])
    break
  var seen={}
  # Bounded even when a nearly parallel ray keeps bouncing between two splitters.
